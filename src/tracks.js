@@ -1,17 +1,20 @@
+import { roundCorners } from './Helpers/TrackHelpers.js';
+
 /**
- * The places to race. Points are x, z in metres and the lap starts at the first one.
- * Ramps are [share of the lap, lane]; each has a straight behind it, so nobody lands off course.
+ * The places to race. Corners are [x, z, radius] in metres and the lap starts at the first one.
+ * Corners of about 60 to 95 degrees with a radius near 32 m are long enough to charge a drift.
+ * Ramps are [share of the lap, lane]; a boosted jump goes 120 m, so leave about that much before the next corner.
  * Cells are rows of boost cells: [share of the lap, lane, sideways step].
  */
 export const TRACKS = [
   {
     name: 'Island Bay',
-    points: [
-      [0, -262], [90, -262], [175, -260], [245, -224], [270, -155], [265, -85], [238, -25], [170, 10], [95, 40], [60, 100], [25, 160],
-      [-40, 185], [-105, 165], [-165, 115], [-225, 65], [-275, 15], [-290, -60], [-268, -135], [-215, -205], [-145, -248], [-75, -261],
-    ],
-    ramps: [[0.055, 5], [0.318, -5], [0.612, 5], [0.945, -4]],
-    cells: [[0.12, -7, 3], [0.235, 6, -3], [0.42, -2, 4], [0.52, 7, -4], [0.72, -8, 3], [0.86, 5, -3]],
+    points: roundCorners([
+      [0, -262, 0], [225, -262, 38], [248, -132, 32], [140, -74, 32], [192, 44, 34], [-45, 150, 34], [-72, 38, 32],
+      [-245, 5, 36], [-218, -160, 60], [-140, -262, 60],
+    ]),
+    ramps: [[0.055, 5], [0.43, -5], [0.64, 5], [0.945, -4]],
+    cells: [[0.17, -7, 3], [0.325, 6, -3], [0.49, -2, 4], [0.565, 7, -4], [0.76, -8, 3], [0.845, 5, -3]],
     // x, z, radius, peak height
     islands: [
       [30, -110, 130, 34], [205, 115, 100, 32], [-20, 330, 130, 44], [-160, -60, 120, 52], [430, -270, 150, 70],
@@ -22,15 +25,15 @@ export const TRACKS = [
   },
   {
     name: 'Canal City', city: true,
-    points: [
-      [0, -250], [70, -250], [140, -250], [205, -235], [240, -180], [242, -110], [242, -40], [225, 20], [170, 50], [105, 55], [60, 95], [50, 160],
-      [10, 205], [-60, 212], [-130, 212], [-200, 200], [-240, 150], [-245, 80], [-245, 10], [-235, -55], [-190, -95], [-165, -145], [-140, -215], [-80, -250],
-    ],
-    ramps: [[0.045, -5], [0.207, 5], [0.527, -4], [0.699, 5]],
-    cells: [[0.11, 7, -4], [0.29, -7, 3], [0.38, 5, -3], [0.45, -6, 4], [0.62, 6, -3], [0.86, -4, 3]],
+    points: roundCorners([
+      [0, -250, 0], [225, -250, 38], [225, -112, 32], [118, -112, 32], [118, 28, 32], [-20, 62, 32], [-20, 188, 34],
+      [-242, 188, 40], [-230, -70, 60], [-140, -250, 34],
+    ]),
+    ramps: [[0.045, -5], [0.69, -4], [0.815, 5], [0.955, -4]],
+    cells: [[0.165, 7, -4], [0.24, -7, 3], [0.39, 5, -3], [0.485, -6, 4], [0.545, 6, -3], [0.64, -4, 3]],
     islands: [],
     // Share of the lap where a bridge crosses. None near a flight.
-    bridges: [0.145, 0.405, 0.6, 0.83],
+    bridges: [0.18, 0.325, 0.48, 0.58],
     // Open water: x, z, radius
     bay: [40, -520, 235],
     wheel: [345, -262],

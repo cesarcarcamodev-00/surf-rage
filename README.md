@@ -21,7 +21,7 @@ Gamepads work too: triggers for throttle and brake, bumpers to kick, A to boost.
 
 ## Tracks
 
-**Island Bay** winds between green islands. **Canal City** follows the canals of a big city, under its bridges. Each race picks one at random, never the same one three times running; online the server picks it for everyone. A lap takes about a minute.
+**Island Bay** winds between green islands. **Canal City** follows the canals of a big city, under its bridges. Each race picks one at random, never the same one three times running; online the server picks it for everyone. A lap takes about a minute. Both mix straights for the ramps with corners long enough to charge a drift.
 
 ## Riders and fights
 
