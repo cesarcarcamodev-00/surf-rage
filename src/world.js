@@ -6,18 +6,9 @@ import { buildBush, buildFern, buildPalm } from './Helpers/PlantHelpers.js';
 import { buildRock } from './Helpers/RockHelpers.js';
 import { BUMP_GLSL, NOISE_GLSL, patchMaterial, ROCK_GLSL } from './Helpers/ShaderHelpers.js';
 import { createBannerTexture, createLeafTexture } from './Helpers/TextureHelpers.js';
+import { addCity, cityHeight, createCityGround } from './city.js';
 import { waveUniforms } from './waves.js';
 
-const TRACK = [
-  [0, -260], [120, -270], [250, -220], [300, -90], [220, 0], [110, 20], [80, 110], [170, 190], [150, 300],
-  [20, 330], [-90, 250], [-80, 130], [-170, 60], [-290, 80], [-340, -40], [-270, -170], [-130, -240],
-];
-// x, z, radius, peak height
-const ISLANDS = [
-  [30, -110, 130, 34], [225, 105, 95, 30], [35, 225, 90, 26], [-205, -60, 125, 52], [430, -270, 150, 70],
-  [-30, -430, 150, 42], [-440, 200, 170, 85], [340, 370, 170, 62], [-200, 400, 140, 48], [470, 40, 110, 38],
-  [-480, -260, 150, 66], [170, -430, 100, 30],
-];
 export const BRIGHT = ['#ff2d78', '#ffd21f', '#00d5c8', '#ff7a1a', '#7b4dff', '#35d04a', '#ffffff', '#1e8bff'];
 const TERRAIN_SIZE = 1400, TERRAIN_RES = 512;
 /** Scenery is split into square tiles so off-screen parts are skipped. */
@@ -26,8 +17,8 @@ const TILES = 5;
 const DENSITY = { lowest: 0.09, low: 0.15, medium: 1 / 3, high: 0.6, ultra: 1 }, MAX_DENSITY = 3;
 
 export class Course {
-  constructor() {
-    const curve = new THREE.CatmullRomCurve3(TRACK.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal');
+  constructor(track) {
+    const curve = new THREE.CatmullRomCurve3(track.points.map(([x, z]) => new THREE.Vector3(x, 0, z)), true, 'centripetal');
     curve.arcLengthDivisions = 2000;
     this.count = 1024;
     this.points = curve.getSpacedPoints(this.count).slice(0, this.count);
@@ -65,7 +56,8 @@ export class Course {
 }
 
 export class Terrain {
-  constructor(course) {
+  constructor(course, track) {
+    this.track = track;
     const n = TERRAIN_RES;
     this.size = TERRAIN_SIZE;
     this.data = new Float32Array(n * n);
@@ -82,18 +74,19 @@ export class Terrain {
   }
 
   #shape(x, z, course) {
-    const wx = x + (fbm(x * 0.012, z * 0.012) - 0.5) * 75, wz = z + (fbm(x * 0.012 + 50, z * 0.012 + 9) - 0.5) * 75;
-    let h = -10 + (valueNoise(x * 0.02, z * 0.02) - 0.5) * 3;
-    for (const [ix, iz, r, peak] of ISLANDS) {
-      const f = 1 - Math.hypot(wx - ix, wz - iz) / r;
-      if (f <= 0) continue;
-      const ridge = 1 - Math.abs(fbm(x * 0.022 + ix, z * 0.022, 5) * 2 - 1);
-      h = Math.max(h, -10 + 13 * smoothstep(0, 0.4, f) + peak * smoothstep(0.3, 0.95, f) * (0.25 + 0.95 * ridge));
-    }
     let d = Infinity;
     for (let i = 0; i < course.count; i += 4) {
       const p = course.points[i];
       d = Math.min(d, (p.x - x) ** 2 + (p.z - z) ** 2);
+    }
+    if (this.track.city) return cityHeight(x, z, Math.sqrt(d), this.track.bay);
+    const wx = x + (fbm(x * 0.012, z * 0.012) - 0.5) * 75, wz = z + (fbm(x * 0.012 + 50, z * 0.012 + 9) - 0.5) * 75;
+    let h = -10 + (valueNoise(x * 0.02, z * 0.02) - 0.5) * 3;
+    for (const [ix, iz, r, peak] of this.track.islands) {
+      const f = 1 - Math.hypot(wx - ix, wz - iz) / r;
+      if (f <= 0) continue;
+      const ridge = 1 - Math.abs(fbm(x * 0.022 + ix, z * 0.022, 5) * 2 - 1);
+      h = Math.max(h, -10 + 13 * smoothstep(0, 0.4, f) + peak * smoothstep(0.3, 0.95, f) * (0.25 + 0.95 * ridge));
     }
     // Keep the racing line deep, then let the seabed climb gently to the beaches.
     return Math.min(h, -6 + Math.max(Math.sqrt(d) - 25, 0) * 0.42 + Math.max(Math.sqrt(d) - 45, 0) * 0.7);
@@ -122,7 +115,7 @@ export class Terrain {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setIndex(index);
     g.computeVertexNormals();
-    const material = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.95 }), {
+    const material = this.track.city ? createCityGround() : patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.95 }), {
       uniforms: { uTime: waveUniforms.uTime },
       vertexHead: 'varying vec3 vTW; varying vec3 vTN;\n',
       vertex: { begin_vertex: 'vTW=(modelMatrix*vec4(position,1.)).xyz; vTN=normal;' },
@@ -187,20 +180,21 @@ const SMALL_RANGE = { lowest: 90, low: 130, medium: 220, high: Infinity, ultra: 
 
 /** Scenery and floating objects placed around the course. */
 export class World {
-  constructor(scene, course, terrain, ocean) {
-    Object.assign(this, { scene, course, terrain, ocean });
+  constructor(scene, course, terrain, ocean, track) {
+    Object.assign(this, { scene, course, terrain, ocean, track });
     this.rnd = createRandom(1234);
     this.obstacles = [];
     this.floaters = [];
     this.plants = [];
     scene.add(terrain.createMesh());
-    this.#vegetation();
+    this.#leaves();
+    if (track.city) this.animate = addCity(this); else this.#vegetation();
     this.#buoys();
     this.#ramps();
     this.#arch();
     this.#boats();
     this.#balloons();
-    this.#undergrowth();
+    if (!track.city) this.#undergrowth();
   }
 
   /** Random terrain spots whose height and steepness fall in a range. */
@@ -215,12 +209,12 @@ export class World {
     return out;
   }
 
-  #instances(geometry, material, spots, setup, options) {
+  plant(geometry, material, spots, setup, options) {
     const tiles = Map.groupBy(spots, (p) => `${Math.floor((p.x / TERRAIN_SIZE + 0.5) * TILES)},${Math.floor((p.z / TERRAIN_SIZE + 0.5) * TILES)}`);
     for (const list of tiles.values()) this.#instanceTile(geometry, material, list, setup, options);
   }
 
-  #instanceTile(geometry, material, spots, setup, { mirrored = true, tall = false, small = false, far = null } = {}) {
+  #instanceTile(geometry, material, spots, setup, { mirrored = true, tall = false, small = false, far = null, keep = 0 } = {}) {
     const mesh = new THREE.InstancedMesh(geometry, material, spots.length), o = new THREE.Object3D(), c = new THREE.Color();
     spots.forEach((p, i) => {
       o.position.copy(p); o.rotation.set(0, this.rnd() * 6.28, 0); o.scale.setScalar(1);
@@ -232,12 +226,11 @@ export class World {
     });
     // Layer 2 only reaches the water mirror at the top reflection setting.
     if (!mirrored) mesh.layers.set(2);
-    this.plants.push({ mesh, total: spots.length, tall, small, near: geometry, far, box: new THREE.Box3().setFromPoints(spots) });
+    this.plants.push({ mesh, total: spots.length, keep, tall, small, near: geometry, far, box: new THREE.Box3().setFromPoints(spots) });
     this.scene.add(mesh);
   }
 
-  #vegetation() {
-    const rnd = this.rnd, V = THREE.Vector3;
+  #leaves() {
     this.leafMaterial = patchMaterial(new THREE.MeshStandardMaterial({
       vertexColors: true, side: THREE.DoubleSide, roughness: 0.9, envMapIntensity: 0.75, alphaMap: createLeafTexture(), alphaTest: 0.36, alphaToCoverage: true,
     }), {
@@ -257,12 +250,16 @@ export class World {
         #endif`,
       },
     });
-    this.#instances(buildPalm(false), this.leafMaterial, this.#spots(520 * MAX_DENSITY, 1.6, 16, 0.6), (o, c) => {
+  }
+
+  #vegetation() {
+    const { rnd } = this;
+    this.plant(buildPalm(false), this.leafMaterial, this.#spots(520 * MAX_DENSITY, 1.6, 16, 0.6), (o, c) => {
       o.scale.setScalar(0.85 + rnd() * 0.75); o.rotation.x = (rnd() - 0.5) * 0.2;
       c.setHSL(0.24 + rnd() * 0.06, 0.25, 0.75 + rnd() * 0.2);
     }, { tall: true, far: buildPalm(true) });
 
-    this.#instances(buildBush(false), this.leafMaterial, this.#spots(1500 * MAX_DENSITY, 3.4, 60, 1.3), (o, c) => {
+    this.plant(buildBush(false), this.leafMaterial, this.#spots(1500 * MAX_DENSITY, 3.4, 60, 1.3), (o, c) => {
       const s = 1.2 + rnd() * 3; o.scale.set(s, s * (0.7 + rnd() * 0.6), s);
       c.setHSL(0.23 + rnd() * 0.07, 0.6, 0.15 + rnd() * 0.12);
     }, { mirrored: false, far: buildBush(true) });
@@ -283,14 +280,14 @@ export class World {
     this.rockMaterial.userData.rock = true;
     // Two shapes, turned and stretched differently, are enough that no pair looks alike.
     const boulders = this.#spots(260 * MAX_DENSITY, -1.4, 5, 2);
-    for (const k of [0, 1]) this.#instances(buildRock(3 + k * 4, 7), this.rockMaterial, boulders.filter((_, i) => i % 2 === k), (o, c) => {
+    for (const k of [0, 1]) this.plant(buildRock(3 + k * 4, 7), this.rockMaterial, boulders.filter((_, i) => i % 2 === k), (o, c) => {
       const s = 0.5 + rnd() * rnd() * 4.5; o.scale.set(s, s, s * 1.2); o.rotation.x = rnd();
       c.setHSL(0.07, 0.1, 0.72 + rnd() * 0.28);
     }, { far: buildRock(3 + k * 4, 2) });
 
     const canopy = tint(new THREE.ConeGeometry(1.7, 0.75, 10, 1, true).translate(0, 2.4, 0), '#ffffff');
     const pole = tint(new THREE.CylinderGeometry(0.04, 0.04, 3, 5, 1, true).translate(0, 1, 0), '#ffffff');
-    this.#instances(mergeGeometries([canopy, pole]), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.7 }),
+    this.plant(mergeGeometries([canopy, pole]), new THREE.MeshStandardMaterial({ side: THREE.DoubleSide, roughness: 0.7 }),
       this.#spots(170 * MAX_DENSITY, 0.9, 2.3, 0.35), (o, c) => { c.set(BRIGHT[Math.floor(rnd() * 8)]); o.rotation.z = 0.18; }, { mirrored: false });
   }
 
@@ -300,7 +297,7 @@ export class World {
       const x = p.x + (rnd() - 0.5) * 6, z = p.z + (rnd() - 0.5) * 6;
       return new THREE.Vector3(x, terrain.heightAt(x, z), z);
     })).filter((p) => p.y > 2.2);
-    this.#instances(buildFern(false), this.leafMaterial, spots, (o, c) => {
+    this.plant(buildFern(false), this.leafMaterial, spots, (o, c) => {
       o.scale.setScalar(1 + rnd() * rnd() * 1.8); o.rotation.x = (rnd() - 0.5) * 0.3;
       c.setHSL(0.23 + rnd() * 0.07, 0.35, 0.5 + rnd() * 0.25);
     }, { mirrored: false, small: true, far: buildFern(true) });
@@ -308,7 +305,7 @@ export class World {
       const x = p.x + (rnd() - 0.5) * 5, z = p.z + (rnd() - 0.5) * 5;
       return new THREE.Vector3(x, terrain.heightAt(x, z), z);
     }));
-    this.#instances(buildRock(12, 3), this.rockMaterial, stones, (o, c) => {
+    this.plant(buildRock(12, 3), this.rockMaterial, stones, (o, c) => {
       const s = 0.07 + rnd() * rnd() * 0.4; o.scale.set(s * (1 + rnd() * 0.5), s * 0.8, s); o.rotation.x = rnd();
       c.setHSL(0.07, 0.1, 0.7 + rnd() * 0.3);
     }, { mirrored: false, small: true, far: buildRock(12, 1) });
@@ -354,7 +351,7 @@ export class World {
           if(abs(vR.x)>3.7) rc=vec3(.95); if(abs(vR.x)>3.98) rc=vec3(0.,.55,.62); diffuseColor.rgb=rc;`,
       },
     });
-    this.ramps = [[0.115, 5], [0.3, -5], [0.475, 0], [0.64, 6], [0.86, -4]].map(([f, lane]) => {
+    this.ramps = this.track.ramps.map(([f, lane]) => {
       const s = f * this.course.length, p = this.course.at(s, lane), t = this.course.tangentAt(s);
       const mesh = new THREE.Mesh(geometry, material);
       mesh.castShadow = mesh.receiveShadow = true;
@@ -370,7 +367,7 @@ export class World {
   setTreeDetail(level) { for (const p of this.plants) if (p.far) p.mesh.geometry = level ? p.near : p.far; }
 
   setScenery(tier, treeShadows) {
-    for (const { mesh, total, tall } of this.plants) { mesh.count = Math.ceil(total * DENSITY[tier]); mesh.castShadow = tall && treeShadows; }
+    for (const { mesh, total, keep, tall } of this.plants) { mesh.count = Math.ceil(total * Math.max(DENSITY[tier], keep)); mesh.castShadow = tall && treeShadows; }
   }
 
   /** Height and slope of a ramp deck above a point, or null when not over one. */
@@ -442,7 +439,7 @@ export class World {
   #balloons() {
     const pts = [[0.5, -5.4], [1.3, -4.6], [3.4, -2], [4.6, 1], [4.3, 3.6], [2.6, 5.4], [0, 6]].map(([x, y]) => new THREE.Vector2(x, y));
     const envelope = new THREE.LatheGeometry(new THREE.SplineCurve(pts).getPoints(30), 40), basket = new THREE.BoxGeometry(1.2, 0.9, 1.2).translate(0, -7.4, 0);
-    this.balloons = [[60, 62, -60], [-160, 85, 20], [260, 95, 190], [-330, 75, -210], [90, 110, 260], [380, 80, -140], [-60, 120, -330]].map(([x, y, z], i) => {
+    this.balloons = this.track.balloons.map(([x, y, z], i) => {
       const a = new THREE.Color(BRIGHT[i % 6]), b = new THREE.Color(BRIGHT[(i + 1) % 6]);
       const material = patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.7 }), {
         uniforms: { uA: { value: a }, uB: { value: b } }, vertexHead: 'varying vec2 vBU;\n', vertex: { begin_vertex: 'vBU=uv;' },
@@ -487,6 +484,7 @@ export class World {
       r.y = damp(r.y, s.h * 0.55, 3, dt);
       r.mesh.position.y = r.y;
     }
+    this.animate?.(t);
     for (const b of this.balloons) b.group.position.y = b.y + Math.sin(t * 0.25 + b.phase) * 3;
   }
 }

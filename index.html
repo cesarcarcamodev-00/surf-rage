@@ -19,8 +19,9 @@
   <canvas id="map" width="380" height="380"></canvas>
   <div id="calls" aria-live="polite"></div>
   <div id="warn"></div>
-  <div id="kickL" class="prompt"><kbd>Q</kbd>Kick</div>
-  <div id="kickR" class="prompt">Kick<kbd>E</kbd></div>
+  <div id="kickL" class="prompt"><kbd>Q</kbd><span id="kickTextL">Kick</span></div>
+  <div id="kickR" class="prompt"><span id="kickTextR">Kick</span><kbd>E</kbd></div>
+  <div id="drift"><small>Drift</small><div class="bar"><i id="driftBar"></i></div></div>
   <div class="gauges">
     <div class="speed"><span id="speed">0</span><small>km/h</small></div>
     <div id="feed"></div>
@@ -77,6 +78,12 @@
   <div id="lobbyDelay"><h3>Added delay, for testing</h3><div id="delays" class="segments"><button type="button" data-delay="none">None</button><button type="button" data-delay="d50">50</button><button type="button" data-delay="d100">100</button><button type="button" data-delay="d150">150</button><button type="button" data-delay="rough">Rough</button></div><p class="hint">Milliseconds added to every reply, for both players. Rough adds sudden stalls, like a weak phone signal.</p></div>
   <div class="actions"><button type="button" id="lobbyLeave" class="plain">Back to menu</button></div>
 </section>
+<section id="finale" aria-live="polite">
+  <b class="line">Finish</b>
+  <div class="place-in"><div class="big"><span id="finalePlace">1</span><span id="finaleTh">st</span></div>
+  <h2 id="finaleTitle"></h2><p id="finaleSub"></p></div>
+  <div class="actions"><button type="button" id="finaleAgain" class="go">Race again</button><button type="button" id="showResults" class="plain">Results</button><button type="button" id="finaleMenu" class="plain">Menu</button></div>
+</section>
 <section id="results" class="panel">
   <h2 id="resultTitle"></h2><p id="resultSub"></p><ol id="resultList"></ol>
   <div class="actions"><button type="button" id="again" class="go">Race again</button><button type="button" id="toMenu" class="plain">Menu</button></div>
@@ -84,7 +91,7 @@
 <section id="paused" class="panel">
   <h2>Paused</h2>
   <h3>Ways to earn boost</h3>
-  <ul id="earn"><li>Kick rivals, and knock them off for more</li><li>Get even with whoever hit you last</li><li>Dodge a kick or pass a rival closely</li><li>Ride in a rival’s slipstream</li><li>Jump high, carve hard, skim past buoys</li><li>Collect glowing cells, on the water and in the air</li><li>Mix different moves quickly for up to double</li></ul>
+  <ul id="earn"><li>Kick rivals, and knock them off for more</li><li>Get even with whoever hit you last</li><li>Kick when level with a rival: the Kick sign turns gold</li><li>Counter: kick back when the sign turns red</li><li>Drift: hold a hard turn, and steer out while the bar is gold</li><li>Dodge a kick or pass a rival closely</li><li>Ride in a rival’s slipstream</li><li>Jump high, skim past buoys</li><li>Collect glowing cells, on the water and in the air</li><li>Mix different moves quickly for up to double</li></ul>
   <div class="actions"><button type="button" id="resume" class="go">Resume</button><button type="button" id="pauseSettings" class="plain">Settings</button><button type="button" id="quit" class="plain">Quit race</button></div>
 </section>
 <div id="loading">Filling the ocean…</div>

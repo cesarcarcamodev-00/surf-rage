@@ -43,7 +43,7 @@ export class NetLink {
       case 'clock': this.#setClock(m); break;
       case 'lobby': this.on.lobby(m); break;
       case 'full': this.on.lobby({ full: true }); this.leave(); break;
-      case 'start': this.startAt = m.at; this.you = m.you; this.hitId = 0; this.racing = true; this.on.start(m.riders, m.you); break;
+      case 'start': this.startAt = m.at; this.you = m.you; this.hitId = 0; this.racing = true; this.on.start(m.riders, m.you, m.track); break;
       case 's': { const s = puppet && unpackState(m.v); if (s) puppet.receive(s, game.time); break; }
       case 'kick': if (puppet) puppet.racer.showKick(m.side, game.time - m.t); break;
       case 'miss': if (puppet) game.events.push({ type: 'miss', racer: puppet.racer, side: m.side }); break;
@@ -52,7 +52,8 @@ export class NetLink {
       case 'left': if (puppet) { this.puppets.delete(m.id); puppet.racer.puppet = null; this.on.left(puppet.racer); } break;
       case 'hit': this.#hit(m); break;
       case 'refused':
-        if (m.by === this.you) this.on.refused();
+        if (m.by === this.you) { this.on.refused(m.reason); if (m.reason === 'countered') { const by = this.puppets.get(m.target)?.racer; if (by && me.riding) me.countered(by); } }
+        else if (m.target === this.you && m.reason === 'countered' && this.puppets.has(m.by)) game.events.push({ type: 'counter', racer: me, target: this.puppets.get(m.by).racer });
         else if (m.target === this.you && this.puppets.has(m.by)) game.events.push({ type: 'miss', racer: this.puppets.get(m.by).racer, side: m.side });
         break;
     }

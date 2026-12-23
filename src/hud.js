@@ -1,13 +1,20 @@
+import { DRIFT, driftCharge, gradeKick } from './skills.js';
 import { formatTime, ordinal } from './Helpers/MathHelpers.js';
 
 const $ = (id) => document.getElementById(id);
 
 export class Hud {
-  constructor(course, terrain) {
-    this.course = course;
+  constructor() {
     this.map = $('map'); this.g = this.map.getContext('2d');
-    this.base = this.#drawBase(terrain);
+    this.bases = new Map();
     this.cache = {};
+  }
+
+  /** Shows the map of another track. */
+  setTrack(course, terrain) {
+    this.course = course;
+    if (!this.bases.has(course)) this.bases.set(course, this.#drawBase(terrain));
+    this.base = this.bases.get(course);
   }
 
   #xy(x, z) { const s = this.map.width / 840; return [this.map.width / 2 - (x + 10) * s, this.map.height / 2 - (z - 30) * s]; }
@@ -16,7 +23,7 @@ export class Hud {
     const c = document.createElement('canvas'), n = (c.width = c.height = this.map.width), g = c.getContext('2d'), img = g.createImageData(n, n), s = 840 / n;
     for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++, o += 4) {
       const h = terrain.heightAt((n / 2 - i) * s - 10, (n / 2 - j) * s + 30);
-      const col = h > 4 ? [92, 200, 84, 235] : h > 0 ? [255, 224, 150, 235] : [0, 60, 90, 0];
+      const col = terrain.track.city && h > 0 ? [158, 172, 186, 235] : h > 4 ? [92, 200, 84, 235] : h > 0 ? [255, 224, 150, 235] : [0, 60, 90, 0];
       img.data.set(col, o);
     }
     g.putImageData(img, 0, 0);
@@ -49,8 +56,20 @@ export class Hud {
     const warn = game.state !== 'race' ? '' : p.state === 'fallen' ? 'Climbing back on' : p.wrongWay ? 'Wrong way' : p.offTime > 0.3 ? 'Off course' : '';
     this.#set('warn', warn);
     const left = game.state === 'race' && p.riding && p.findTarget(game.racers, 1), right = game.state === 'race' && p.riding && p.findTarget(game.racers, -1);
-    $('kickL').classList.toggle('on', !!left); $('kickR').classList.toggle('on', !!right);
-    $('touchKick').classList.toggle('ready', !!(left || right)); $('touchBoost').classList.toggle('ready', p.boost > 8);
+    // Gold: level with the rival, so a kick now is perfect. Red: a rival is about to kick, so kick back.
+    const level = (t) => !!t && gradeKick(t.pos.clone().sub(p.pos).dot(p.Z)) === 'perfect';
+    const threat = game.state === 'race' && p.riding ? p.attacker() : null, from = threat ? p.sideOf(threat) : 0, can = p.kickCooldown <= 0;
+    for (const [id, t, side] of [['kickL', left, 1], ['kickR', right, -1]]) {
+      const { classList } = $(id);
+      classList.toggle('on', !!t || from === side); classList.toggle('level', can && !from && level(t)); classList.toggle('threat', from === side);
+    }
+    const touch = $('touchKick').classList;
+    touch.toggle('ready', !!(left || right || from)); touch.toggle('level', can && !from && level(p.findTarget(game.racers, 0))); touch.toggle('threat', !!from);
+    this.#set('touchKick', from ? 'Counter' : 'Kick'); this.#set('kickTextL', from === 1 ? 'Counter' : 'Kick'); this.#set('kickTextR', from === -1 ? 'Counter' : 'Kick');
+    const held = p.drift.held, charge = driftCharge(held), gauge = $('drift');
+    gauge.classList.toggle('on', charge > 0); gauge.classList.toggle('full', charge === 1); gauge.classList.toggle('late', held > DRIFT.lost - 0.3);
+    this.#bar('driftBar', charge * 100);
+    $('touchBoost').classList.toggle('ready', p.boost > 8);
 
     this.tick = (this.tick || 0) + 1;
     if (this.tick % 4 === 0) this.#drawMap(game);
@@ -113,12 +132,18 @@ export class Hud {
     this.frames = null;
   }
 
+  /** The finish: 0 crossing the line, 1 the place slams in, 2 the buttons appear. */
+  finale(step) { $('finale').dataset.step = step; }
+
   screen(name) { document.body.dataset.screen = name; }
 
   results(game) {
     const place = game.order.indexOf(game.player) + 1;
-    $('resultTitle').textContent = place === 1 ? 'You won' : `You finished ${ordinal(place)}`;
-    $('resultSub').textContent = `${game.player.kos} knocked off · ${formatTime(game.player.finished)}`;
+    const title = place === 1 ? 'You won' : `You finished ${ordinal(place)}`, sub = `${game.player.kos} knocked off · ${formatTime(game.player.finished)}`;
+    $('resultTitle').textContent = title; $('resultSub').textContent = sub;
+    $('finale').dataset.place = place;
+    this.#set('finalePlace', String(place)); this.#set('finaleTh', ordinal(place).slice(-2)); this.#set('finaleSub', sub);
+    this.#set('finaleTitle', place === 1 ? 'You won' : place <= 3 && game.order.length > 3 ? 'On the podium' : `of ${game.order.length} riders`);
     $('resultList').replaceChildren(...game.order.map((r, i) => {
       const li = document.createElement('li'), dot = document.createElement('i'), name = document.createElement('b'), time = document.createElement('span');
       dot.style.background = r.color; name.textContent = r.name; time.textContent = r.finished ? formatTime(r.finished) : 'Still racing';

@@ -3,8 +3,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
 /** Boost paid for each move, before the combo multiplier. */
 const MOVES = {
-  kick: [12, 'Kick'], ko: [32, 'Knock-off'], payback: [22, 'Payback'], dodge: [15, 'Dodged'], pass: [9, 'Close pass'], buoy: [7, 'Buoy shave'],
-  cell: [16, 'Boost cell'], skyCell: [26, 'Sky cell'], air: [0, 'Big air'], draft: [5, 'Slipstream'], carve: [6, 'Carve'],
+  kick: [12, 'Kick'], perfect: [20, 'Perfect kick'], counter: [24, 'Counter'], ko: [32, 'Knock-off'], payback: [22, 'Payback'], dodge: [15, 'Dodged'], pass: [9, 'Close pass'], buoy: [7, 'Buoy shave'],
+  cell: [16, 'Boost cell'], skyCell: [26, 'Sky cell'], air: [0, 'Big air'], draft: [5, 'Slipstream'], drift: [7, 'Drift'], perfectDrift: [14, 'Perfect drift'],
 };
 const COMBO_TIME = 5, CELL_RESPAWN = 12;
 // Metres past a ramp's middle and above the water. The first suits normal jumps, the second fast ones, which fly over the first.
@@ -18,7 +18,7 @@ export class BoostMeter {
   constructor(game) { this.game = game; this.reset(); }
 
   reset() {
-    this.chain = []; this.comboLeft = 0; this.draftTime = 0; this.carveTime = 0; this.grudge = null;
+    this.chain = []; this.comboLeft = 0; this.draftTime = 0; this.grudge = null;
     this.rivals = new Map(); this.buoyWait = 0; this.touched = 0;
   }
 
@@ -35,9 +35,12 @@ export class BoostMeter {
   onEvent(e) {
     const p = this.game.player;
     if (e.type === 'hit') {
-      if (e.racer === p) this.earn('kick');
+      if (e.racer === p) this.earn(e.grade === 'perfect' ? 'perfect' : 'kick');
       if (e.target === p) this.grudge = e.racer;
-    } else if (e.type === 'ko' && e.racer === p) {
+    } else if (e.type === 'counter') {
+      if (e.racer === p) this.earn('counter'); else if (e.target === p) this.grudge = e.racer;
+    } else if (e.type === 'drift') this.earn(e.full ? 'perfectDrift' : 'drift');
+    else if (e.type === 'ko' && e.racer === p) {
       this.earn('ko');
       if (this.grudge === e.target) { this.earn('payback'); this.grudge = null; }
     } else if (e.type === 'ko' && e.target === p && e.racer) this.grudge = e.racer;
@@ -52,7 +55,7 @@ export class BoostMeter {
     const { player: p, racers, world } = this.game;
     this.comboLeft -= dt; this.buoyWait -= dt; this.touched -= dt;
     if (this.comboLeft <= 0) this.chain.length = 0;
-    if (this.game.state !== 'race' || !p.riding) { this.draftTime = this.carveTime = 0; return; }
+    if (this.game.state !== 'race' || !p.riding) { this.draftTime = 0; return; }
 
     let drafting = false;
     for (const r of racers) {
@@ -68,10 +71,6 @@ export class BoostMeter {
     this.draftTime = drafting ? this.draftTime + dt : 0;
     if (this.draftTime > 0.7) { this.draftTime -= 0.7; this.earn('draft'); }
 
-    const carving = Math.abs(p.input.steer) > 0.75 && p.speed > 16 && Math.abs(p.lateral) > 3 && p.wet > 0;
-    this.carveTime = carving ? this.carveTime + dt : 0;
-    if (this.carveTime > 0.9) { this.carveTime -= 0.9; this.earn('carve'); }
-
     if (this.buoyWait <= 0 && this.touched <= 0 && p.speed > 15) {
       for (const b of world.buoys) {
         const dx = b.x + b.ox - p.pos.x, dz = b.z + b.oz - p.pos.z;
@@ -85,11 +84,11 @@ export class BoostMeter {
 
 /** Glowing cells: rows across the racing line, plus two along the flight off each ramp. */
 export class BoostCells {
-  constructor(scene, course, ocean, ramps) {
+  constructor(scene, course, ocean, ramps, rows) {
     this.ocean = ocean;
     this.cells = [];
     const add = (s, lane, lift) => { const p = course.at(s, lane); this.cells.push({ x: p.x, z: p.z, lift, y: 0, wait: 0, size: 1 }); };
-    for (const [f, lane, drift] of [[0.055, -7, 3], [0.2, 6, -3], [0.38, -2, 4], [0.56, 7, -4], [0.73, -8, 3], [0.94, 5, -3]]) {
+    for (const [f, lane, drift] of rows) {
       for (let i = 0; i < 4; i++) add(f * course.length + i * 13, lane + i * drift, 0);
     }
     // Straight ahead of the ramp, not along the course, which may already be turning.

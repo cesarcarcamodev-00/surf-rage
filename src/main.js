@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Driver } from './ai.js';
 import { Sound } from './audio.js';
 import { BoostCells, BoostMeter } from './boost.js';
+import { pickTrack, TRACKS } from './tracks.js';
 import { uprightFov, uprightness } from './Helpers/CameraHelpers.js';
 import { measureRefresh } from './Helpers/DeviceHelpers.js';
 import { frameTime, shortestFrame } from './Helpers/FrameHelpers.js';
@@ -25,8 +26,14 @@ const PRESETS = [
   { name: 'Riptide', a: '#ff1f6b', b: '#ffd21f', sex: 'woman', skin: '#d9a07c', hair: '#17110f', eyes: '#3f7f8f' }, { name: 'Marlin', a: '#0a7bff', b: '#e8f6ff', sex: 'man', skin: '#b57a52', hair: '#1c1410' }, { name: 'Mango', a: '#ff7a0f', b: '#12c9c0', sex: 'woman', skin: '#e6b594', hair: '#b98546', eyes: '#4f86b8' }, { name: 'Kelp', a: '#1fc743', b: '#f4ff3a', sex: 'man', skin: '#6f4329', hair: '#0f0b09' },
   { name: 'Sunny', a: '#ffc800', b: '#e3202f', sex: 'woman', skin: '#8f5a3c', hair: '#120c0a', eyes: '#7a4a20' }, { name: 'Urchin', a: '#7a35ff', b: '#3df0d0', sex: 'man', skin: '#d9a37c', hair: '#6b4526' }, { name: 'Lagoon', a: '#00c2c7', b: '#ff4fa0', sex: 'woman', skin: '#dba882', hair: '#5a2415', eyes: '#4c8a4a' }, { name: 'Coral', a: '#f0202c', b: '#ffffff', sex: 'man', skin: '#a56a45', hair: '#2b1c14' },
 ];
+/**
+ * wait: share of their power rivals give up when far ahead. windup: seconds of warning before they kick the player.
+ * dodge, counter: chance that they answer a kick that is not perfect. forgive: least force of a badly timed kick.
+ */
 const DIFFICULTY = {
-  easy: { speed: 0.9, damage: 0.65, aggression: 0.55 }, normal: { speed: 0.97, damage: 1, aggression: 1 }, hard: { speed: 1.03, damage: 1.3, aggression: 1.5 },
+  easy: { speed: 0.9, damage: 0.65, aggression: 0.55, wait: 0.2, windup: 0.6, dodge: 0, counter: 0, forgive: 1 },
+  normal: { speed: 1, damage: 1.15, aggression: 1.1, wait: 0.07, windup: 0.5, dodge: 0.3, counter: 0, forgive: 0 },
+  hard: { speed: 1.05, damage: 1.45, aggression: 1.6, wait: 0, windup: 0.38, dodge: 0.25, counter: 0.35, forgive: 0 },
 };
 const STEP = 1 / 120;
 const RIDER_KEY = 'surf-rage-rider';
@@ -36,6 +43,9 @@ const DETAIL_RANGE = { off: 12, low: 12, medium: 28, high: 75, ultra: 120 };
 const MODEL_RANGE = { lowest: [6, 0, 0], low: [8, 0, 0], medium: [16, 7, 0], high: [70, 14, 0], ultra: [400, 400, 40] };
 // Beyond this a rider is only an outline.
 const OUTLINE_RANGE = { lowest: 18, low: 40, medium: 70, high: 150, ultra: Infinity };
+/** The finish in slow motion: speed of the world, and seconds after the place slams in until the buttons come and the world speeds up again. */
+const FINALE = { slow: 0.13, buttons: 1.1, release: 2.2 };
+const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 const MAX_PIXELS = 34e6;
 const V = THREE.Vector3;
 
@@ -59,14 +69,13 @@ class Game {
     this.slow = 1; this.shake = 0; this.wet = 0; this.flash = 0; this.accum = 0; this.camMode = 0; this.selected = 0;
 
     this.sex = loadJson(RIDER_KEY).sex === 'man' ? 'man' : 'woman';
-    this.course = new Course();
-    this.terrain = new Terrain(this.course);
-    this.ocean = new Ocean(this.terrain);
+    this.ocean = new Ocean(null);
+    /** Tracks built so far; the others are built when first needed. `recent` holds the last ones raced. */
+    this.stages = []; this.recent = [];
+    this.#setStage(pickTrack(this.recent));
     this.sky = new Sky(this.renderer, this.scene);
-    this.world = new World(this.scene, this.course, this.terrain, this.ocean);
     this.water = new Water(this.scene, this.terrain, this.sky);
     this.spray = new Spray(this.scene);
-    this.cells = new BoostCells(this.scene, this.course, this.ocean, this.world.ramps);
     this.boosts = new BoostMeter(this);
     this.everyone = PRESETS.map((_, i) => new Racer(i, this.scene, this));
     this.racers = this.everyone;
@@ -74,7 +83,7 @@ class Game {
     this.player = this.racers[0];
     this.order = [...this.racers];
     this.post = createPost(this.renderer, this.scene, this.camera);
-    this.sound = new Sound(); this.controls = new Controls(); this.hud = new Hud(this.course, this.terrain);
+    this.sound = new Sound(); this.controls = new Controls(); this.hud = new Hud(); this.hud.setTrack(this.course, this.terrain);
     this.camPos = new V(); this.camLook = new V(); this.camYaw = 0; this.focus = new V();
     // Integrated graphics start a few steps down instead of stuttering first.
     const gl = this.renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
@@ -100,6 +109,38 @@ class Game {
       this.frame(Math.min(real, this.net ? 0.1 : 0.05));
       if (ms > 0) this.hud.fps(ms, this.renderer);
     });
+  }
+
+  #dressStage() { const v = this.settings.values; this.world.setTreeRange(v.scenery); this.world.setScenery(v.scenery, v.shadows === 'ultra'); }
+
+  /** Makes a track the current one, building it the first time. */
+  #setStage(i) {
+    const track = TRACKS[i], scene = new THREE.Group();
+    if (!this.stages[i]) {
+      const course = new Course(track), terrain = new Terrain(course, track), world = new World(scene, course, terrain, this.ocean, track);
+      this.stages[i] = { scene, course, terrain, world, cells: new BoostCells(scene, course, this.ocean, world.ramps, track.cells) };
+      this.scene.add(scene);
+    }
+    const stage = this.stages[i];
+    for (const s of this.stages) if (s) s.scene.visible = s === stage;
+    this.track = i; this.ocean.terrain = stage.terrain;
+    Object.assign(this, { course: stage.course, terrain: stage.terrain, world: stage.world, cells: stage.cells });
+  }
+
+  /** Moves everything to a track. The first visit also prepares its materials, which takes a moment. */
+  #travel(i) {
+    if (this.track === i) return;
+    const first = !this.stages[i];
+    this.#setStage(i);
+    this.water.setTerrain(this.terrain); this.hud.setTrack(this.course, this.terrain); this.#dressStage();
+    if (first) { this.#grid(); this.simulate(0); this.#warmUp(); this.#dressStage(); }
+  }
+
+  /** Builds every track, with a pause before each so the page can show what is going on. */
+  async prepareTracks() {
+    const { track } = this;
+    for (let i = 0; i < TRACKS.length; i++) if (!this.stages[i]) { await pause(80); this.#travel(i); }
+    if (this.track !== track) { this.#travel(track); this.#grid(); }
   }
 
   resize() {
@@ -129,8 +170,7 @@ class Game {
     }
     this.water.setQuality(v.reflections, v.water);
     this.sky.setShadows(v.shadows, this.renderer.capabilities.maxTextureSize);
-    this.world.setTreeRange(v.scenery);
-    this.world.setScenery(v.scenery, v.shadows === 'ultra');
+    this.#dressStage();
     this.spray.setAmount(v.spray);
     this.touch.sync();
     this.sky.setStill(v.scenery === 'lowest' || v.scenery === 'low');
@@ -217,9 +257,10 @@ class Game {
     show();
     for (const b of $('levels').children) b.onclick = () => { this.difficulty = DIFFICULTY[b.dataset.level]; [...$('levels').children].forEach((c) => { c.ariaPressed = String(c === b); }); };
     $('start').onclick = () => this.startRace();
-    $('again').onclick = () => { if (this.net) this.lobby.again(); else this.startRace(); };
+    $('finaleAgain').onclick = $('again').onclick = () => { if (this.net) this.lobby.again(); else this.startRace(); };
     $('friends').onclick = () => { this.sound.start(); this.touch.start(); this.lobby.open({ bike: this.selected, sex: this.sex }); };
-    $('toMenu').onclick = $('quit').onclick = () => this.menu();
+    $('showResults').onclick = () => this.hud.screen('results');
+    $('finaleMenu').onclick = $('toMenu').onclick = $('quit').onclick = () => this.menu();
     $('openSettings').onclick = $('pauseSettings').onclick = () => this.openSettings(true);
     $('closeSettings').onclick = () => this.openSettings(false);
     $('resume').onclick = () => { this.touch.start(); this.pause(false); };
@@ -260,16 +301,25 @@ class Game {
 
   menu() { this.lobby.leave(); this.#grid(); this.state = 'menu'; this.paused = false; this.hud.screen('menu'); this.menuAngle = 2.5; }
 
-  startRace() {
+  /** The first race is on the track behind the menu, later ones on a random track. */
+  async startRace(track = this.recent.length ? pickTrack(this.recent) : this.track) {
     this.sound.start();
     this.touch.start();
     this.lobby.leave();
+    this.recent = [...this.recent, track].slice(-2);
+    if (!this.stages[track]) {
+      document.getElementById('loading').textContent = `Next stop: ${TRACKS[track].name}…`;
+      this.hud.screen('loading');
+      await pause(80);
+    }
+    this.#travel(track);
     this.#grid();
     this.#countDown();
   }
 
   /** Lines up against other people. The server has already set the moment of the start. */
-  startOnline(riders, you) {
+  startOnline(riders, you, track) {
+    this.#travel(TRACKS[track] ? track : 0);
     const { net } = this, mine = riders.find((r) => r.id === you), others = riders.filter((r) => r !== mine);
     net.endRace(); net.racing = true;
     this.time = this.viewTime = net.worldTime; this.accum = 0;
@@ -291,7 +341,7 @@ class Game {
   #countDown() {
     this.state = 'countdown'; this.timer = 4.2; this.count = 4; this.paused = false;
     this.sound.songs.newRace();
-    this.hud.screen('race'); this.hud.count('');
+    this.hud.screen('race'); this.hud.count(''); this.hud.say(TRACKS[this.track].name, 'info');
     this.camYaw = Math.atan2(this.player.Z.x, this.player.Z.z);
     document.activeElement?.blur();
   }
@@ -319,7 +369,8 @@ class Game {
   }
 
   simulate(real) {
-    this.slowTo = Math.min(this.slowTo + real * 0.9, 1);
+    if (this.state === 'finished') this.#finale(real);
+    this.slowTo = Math.min(this.slowTo + real * (this.state === 'finished' ? 0.3 : 0.9), 1);
     this.slow = damp(this.slow, this.slowTo, 14, real);
     const { net } = this;
     let dt = real * this.slow;
@@ -337,7 +388,7 @@ class Game {
       Object.assign(p.input, this.away ? { throttle: 0, brake: 0, steer: 0, boost: false } : c);
       if (this.controls.hit('KeyQ', 'KeyJ')) this.#playerKick(1);
       if (this.controls.hit('KeyE', 'KeyL')) this.#playerKick(-1);
-      if (this.controls.hit('Space', 'KeyK')) { const t = p.findTarget(this.racers, 0, 3.6); this.#playerKick(t ? Math.sign(t.pos.clone().sub(p.pos).dot(p.X)) || 1 : 1); }
+      if (this.controls.hit('Space', 'KeyK')) { const t = p.attacker() || p.findTarget(this.racers, 0, 3.6); this.#playerKick(t ? p.sideOf(t) : 1); }
       if (this.controls.hit('KeyR') && p.riding) p.recover();
     }
     this.controls.pressed.clear();
@@ -362,7 +413,10 @@ class Game {
     net?.update(real);
     this.#effects(dt);
     this.hud.update(this);
-    if (this.sound.ctx) { this.sound.engine(p.speed, p.riding ? (this.state === 'countdown' ? c.throttle * 0.7 : p.input.throttle) : 0, p.wet, p.boosting); this.sound.music(this.state !== 'menu'); }
+    const threat = p.attacker();
+    if (threat && threat !== this.threat) this.sound.warn();
+    this.threat = threat;
+    if (this.sound.ctx) { this.sound.engine(p.speed * (this.state === 'finished' ? this.slow : 1), p.riding ? (this.state === 'countdown' ? c.throttle * 0.7 : p.input.throttle) : 0, p.wet, p.boosting); this.sound.music(this.state !== 'menu'); }
     this.#camera(real, dt);
   }
 
@@ -407,8 +461,22 @@ class Game {
 
   #finish() {
     this.order = [...this.finishers, ...this.racers.filter((r) => !r.finished).sort((a, b) => b.dist - a.dist)];
-    this.state = 'finished'; this.menuAngle = 0;
-    this.hud.results(this); this.hud.screen('finished'); this.sound.ko();
+    this.state = 'finished'; this.menuAngle = 0.55;
+    this.sound.finish();
+    // The place appears when the song comes back in, on the beat.
+    this.finale = { clock: 0, step: 0, slam: this.sound.songs.finish() };
+    this.camera.fov = 48; this.slow = 0.4;
+    navigator.vibrate?.(60);
+    this.hud.results(this); this.hud.finale(0); this.hud.screen('finished');
+  }
+
+  /** Runs on real time, so slow motion does not stretch it. */
+  #finale(real) {
+    const f = this.finale;
+    f.clock += real;
+    if (f.clock < f.slam + FINALE.release) this.slowTo = FINALE.slow;
+    if (f.step === 0 && f.clock >= f.slam) { f.step = 1; this.hud.finale(1); this.sound.slam(); this.shake = 0.7; navigator.vibrate?.(120); }
+    if (f.step === 1 && f.clock >= f.slam + FINALE.buttons) { f.step = 2; this.hud.finale(2); }
   }
 
   #effects(dt) {
@@ -420,11 +488,18 @@ class Game {
         if (e.seen) continue;
         this.spray.burst(e.at, 0.2 + e.force * 0.3, e.target.vel);
         if (near > 0) this.sound.hit(near);
-        if (e.racer === p) { this.shake = Math.max(this.shake, 0.2 + e.force * 0.3); navigator.vibrate?.(35); }
+        if (e.racer === p) { this.shake = Math.max(this.shake, 0.2 + e.force * 0.3); navigator.vibrate?.(35); if (e.grade === 'perfect') this.hud.say('Perfect', 'hit'); }
         if (e.target === p) { this.shake = Math.max(this.shake, 0.6); this.flash = 0.22; navigator.vibrate?.(90); }
       } else if (e.type === 'ko') {
         if (e.racer === p) { this.slowTo = 0.4; this.hud.say(`${e.target.name} is in the water`, 'ko'); this.sound.ko(); } else if (e.target === p) { this.slowTo = 0.45; this.hud.say(e.racer ? `${e.racer.name} got you. Get even for extra boost` : 'Wipeout', 'bad'); }
-      } else if (e.type === 'bodySplash') {
+      } else if (e.type === 'counter') {
+        if (near > 0) this.sound.hit(near);
+        if (e.racer === p) { this.slowTo = 0.55; this.shake = Math.max(this.shake, 0.3); this.hud.say('Countered!', 'ko'); navigator.vibrate?.(35); }
+        if (e.target === p) { this.shake = Math.max(this.shake, 0.5); this.hud.say(`${e.racer.name} countered you`, 'bad'); navigator.vibrate?.(90); }
+      } else if (e.type === 'dodged') this.hud.say(`${e.racer.name} dodged. Kick when level`, 'bad');
+      else if (e.type === 'drift') this.sound.release(e.full);
+      else if (e.type === 'spill') this.hud.say('Held too long', 'bad');
+      else if (e.type === 'bodySplash') {
         this.spray.burst(e.at, e.power, e.racer.vel); this.water.sim.splash(e.at.x, e.at.z, 1, 0.5);
         if (near > 0) this.sound.splash(e.power * near);
       } else if (e.type === 'thud') {
@@ -444,7 +519,7 @@ class Game {
       // Wide enough that shadows reaching into the picture stay.
       this.around.center.copy(r.view); r.setShown(r === p || this.view.intersectsSphere(this.around));
       // The player's own model is always at least standard, or one less on weak graphics. The slack stops a model on the edge from flickering.
-      let level = r === p ? (modest && this.state !== 'menu' ? 1 : 2) : d > OUTLINE_RANGE[tier] + (r.level === -1 ? -1.5 : 0) ? -1 : 0;
+      let level = r === p ? (modest && this.state !== 'menu' && this.state !== 'finished' ? 1 : 2) : d > OUTLINE_RANGE[tier] + (r.level === -1 ? -1.5 : 0) ? -1 : 0;
       MODEL_RANGE[tier].forEach((limit, i) => { if (limit && d < limit + (r.level > i ? 1.5 : 0)) level = Math.max(level, i + 1); });
       r.setLevel(level);
       r.setDetail(d < this.detailRange + (r.near ? 3 : -3));
@@ -471,10 +546,13 @@ class Game {
     let fov = 66;
     if (this.state === 'menu' || this.state === 'finished') {
       this.menuAngle += real * 0.14;
-      const a = this.menuAngle + Math.atan2(p.Z.x, p.Z.z), r = (this.state === 'menu' ? 4.3 : 6.5) * (1 + 0.45 * upright);
-      pos.set(body.x + Math.sin(a) * r, body.y + 1.5, body.z + Math.cos(a) * r);
+      // At the finish the camera starts low and close in front, and drifts back.
+      const away = this.state === 'finished' ? 1 - Math.exp(-this.finale.clock * 0.35) : 0;
+      const a = this.menuAngle + Math.atan2(p.Z.x, p.Z.z), r = (this.state === 'menu' ? 4.3 : 3.7 + away * 2) * (1 + 0.45 * upright);
+      pos.set(body.x + Math.sin(a) * r, body.y + (this.state === 'menu' ? 1.5 : 0.75 + away * 0.75), body.z + Math.cos(a) * r);
       look.set(body.x, body.y + 0.75, body.z);
-      if (this.state === 'menu' && innerWidth > 900) { const side = new V().subVectors(look, pos).setY(0).normalize(); look.x += side.z * 1.15; look.z -= side.x * 1.15; }
+      // Wide screens have the words on the left.
+      if (this.state === 'menu' ? innerWidth > 900 : cam.aspect > 1.2) { const side = new V().subVectors(look, pos).setY(0).normalize(); look.x += side.z * 1.15; look.z -= side.x * 1.15; }
       // The menu covers the lower part of an upright screen.
       if (this.state === 'menu') look.y -= 0.7 * upright;
       fov = 48;

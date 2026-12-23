@@ -1,4 +1,7 @@
-import { shuffleSongs, songUrl, findLoop } from './Helpers/MusicHelpers.js';
+import { shuffleSongs, songUrl, findLoop, nextBar } from './Helpers/MusicHelpers.js';
+
+/** The finish: how muffled the song gets, and the shortest and usual wait before it bursts back. */
+const MUFFLED = 380, LEAST = 1, USUAL = 1.4;
 
 /** Repeats one recording from memory without a gap. Offers the few parts of an audio element that Songs uses. */
 export class LoopPlayer {
@@ -19,9 +22,15 @@ export class LoopPlayer {
     source.start(0, this.from + this.#position);
   }
 
+  /** Seconds into the loop. */
+  get position() { return (this.#position + (this.#source ? this.ctx.currentTime - this.#startedAt : 0)) % (this.to - this.from); }
+
+  /** Seconds until a bar starts, at least `least` from now, or null without a clear beat. */
+  nextBar(least) { return this.#source ? nextBar(this.position, this.to - this.from, least) : null; }
+
   pause() {
     if (!this.#source) return;
-    this.#position = (this.#position + this.ctx.currentTime - this.#startedAt) % (this.to - this.from);
+    this.#position = this.position;
     this.#source.stop(); this.#source.disconnect(); this.#source = null;
   }
 }
@@ -32,6 +41,8 @@ export class Songs {
   #queue = [];
   #ctx = null;
   #gain = null;
+  #filter = null;
+  #swell = null;
   #player = null;
   #element = null;
   #recording = null;
@@ -42,25 +53,52 @@ export class Songs {
   /** False when the folder is empty or none of its songs can be played. */
   get ready() { return this.#songs.length > 0; }
 
-  /** Call from a tap or key press: browsers allow music only after one. */
-  start(ctx) {
+  /** Call from a tap or key press: browsers allow music only after one. `listener` also gets the sound, where the mixer is used. */
+  start(ctx, listener) {
     if (this.#ctx) return;
     this.#ctx = ctx;
     for (const type of ['pointerup', 'keydown']) addEventListener(type, () => { this.#blocked = false; });
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.#player?.pause(); });
     // From disk, browsers silence songs routed through the mixer and refuse to load them into memory.
     // Elsewhere the mixer is needed: iPhones ignore the player's own volume.
-    if (location.protocol !== 'file:') { this.#gain = ctx.createGain(); this.#gain.connect(ctx.destination); }
+    if (location.protocol !== 'file:') {
+      this.#gain = ctx.createGain(); this.#filter = ctx.createBiquadFilter(); this.#swell = ctx.createGain();
+      this.#filter.type = 'lowpass'; this.#filter.frequency.value = ctx.sampleRate / 2;
+      this.#gain.connect(this.#filter).connect(this.#swell).connect(ctx.destination);
+      this.#swell.connect(listener);
+    }
     this.setLevel(this.#level);
   }
 
   /** Picks the song for a new race. Every song gets its turn before any comes back. */
   newRace() {
-    this.#player?.pause(); this.#player = null;
+    this.#player?.pause(); this.#player = null; this.#settle();
     if (!this.#ctx || !this.ready) return;
     if (!this.#queue.length) this.#queue = shuffleSongs(this.#songs, this.current);
     this.#before = this.current; this.current = this.#queue.shift();
     if (this.#gain) this.#loop(this.current); else this.#stream(this.current);
+  }
+
+  /** Back to the plain sound of the recording. */
+  #settle() {
+    if (!this.#filter) return;
+    for (const p of [this.#filter.frequency, this.#swell.gain]) p.cancelScheduledValues(0);
+    this.#filter.frequency.value = this.#ctx.sampleRate / 2; this.#swell.gain.value = 1;
+  }
+
+  /** The finish line: the song sinks under water and bursts back on a downbeat. Returns the seconds until then. */
+  finish() {
+    const wait = this.#player?.nextBar?.(LEAST) ?? USUAL;
+    if (!this.#filter) return wait;
+    const t = this.#ctx.currentTime, open = this.#ctx.sampleRate / 2, { frequency } = this.#filter, { gain } = this.#swell;
+    this.#settle();
+    frequency.setValueAtTime(open, t); frequency.exponentialRampToValueAtTime(MUFFLED, t + 0.3);
+    // A last breath in just before the beat.
+    frequency.setValueAtTime(MUFFLED, t + wait - 0.6); frequency.exponentialRampToValueAtTime(1500, t + wait - 0.02); frequency.setValueAtTime(open, t + wait);
+    gain.setValueAtTime(1, t); gain.linearRampToValueAtTime(0.8, t + 0.3);
+    gain.setValueAtTime(0.8, t + wait - 0.12); gain.linearRampToValueAtTime(0.3, t + wait - 0.02);
+    gain.setValueAtTime(1.35, t + wait); gain.linearRampToValueAtTime(1.15, t + wait + 3);
+    return wait + (this.#ctx.outputLatency || 0);
   }
 
   /** Held in memory, because reopening the file at each repeat leaves a gap. */

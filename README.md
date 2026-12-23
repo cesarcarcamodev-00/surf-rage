@@ -1,6 +1,6 @@
 # Surf Rage
 
-Water bike combat racing in the browser. Eight riders, three laps, kicking allowed.
+Water bike combat racing in the browser. Eight riders, three laps, two tracks, kicking allowed.
 
 Open `index.html` in Chrome, Edge or Firefox to play. No server is needed.
 
@@ -19,22 +19,34 @@ Open `index.html` in Chrome, Edge or Firefox to play. No server is needed.
 
 Gamepads work too: triggers for throttle and brake, bumpers to kick, A to boost.
 
+## Tracks
+
+**Island Bay** winds between green islands. **Canal City** follows the canals of a big city, under its bridges. Each race picks one at random, never the same one three times running; online the server picks it for both players. A lap takes about a minute.
+
 ## Riders and fights
 
 Pick a woman or a man on the menu; rivals are a mix.
 
 A kick only counts if the boot reaches the other rider. Where it lands matters: head hits hurt most, arms and legs least. Hits stun the rider and can tear a hand off the bars. At zero balance they fall, often clinging on for a moment first. Fast crashes between bikes and into obstacles also cost balance.
 
+### Timing
+
+- **Perfect kick**: kick while level with a rival. The Kick sign turns gold. It hits almost twice as hard as an ordinary kick and cannot be dodged. A kick far from level does little and makes you wobble.
+- **Counter**: a rival about to kick you turns the sign red. Kick towards them before the boot lands: you take no hit, they lose their balance, and your kick lands with full force. Against a friend there is no warning; whoever kicks back within the first moment of the other's kick wins.
+- **Drift**: hold a hard turn and the bike starts to slide and charge. Steer out while the bar is gold for the longest burst of speed. Hold on too long and you lose speed instead.
+
+Easy rivals wait for you, never dodge, and forgive bad timing. Normal rivals wait a little and sometimes dodge. Hard rivals never wait, and also counter. The values are in `src/skills.js` and at the top of `src/main.js`.
+
 ## Earning boost
 
 | Move | Boost |
 | --- | --- |
-| Kick / knock-off | 12 / 32 |
+| Kick / perfect kick / counter / knock-off | 12 / 20 / 24 / 32 |
 | Payback: knock off the last rival who hit you | 22 extra |
 | Dodge a rival's kick | 15 |
 | Pass a rival closely without touching | 9 |
 | Slipstream | 5 every 0.7 s |
-| Carve: hold a hard, sliding turn | 6 every 0.9 s |
+| Drift / perfect drift | 7 / 14 |
 | Skim past a buoy | 7 |
 | Big air | 13 per second in the air |
 | Boost cell / sky cell past a ramp (one for normal jumps, one farther and higher for fast ones) | 16 / 26 |
@@ -49,7 +61,7 @@ Different moves within five seconds build a combo worth up to double. The values
 
 On GitHub Pages step 2 is not needed: push the songs, or upload them into `music` on the GitHub website, and the list is refreshed when the site is published.
 
-Each race gets one song, picked at random and looped until you leave the race. Every song gets its turn before any comes back. Loops of 2, 4, 8, 16, 32 or 64 bars (in 4/4, at a whole BPM from 60 to 200) repeat exactly on the beat. Loops have no gap, except when `index.html` is opened from disk. With an empty folder the built-in tune plays.
+Each race gets one song, picked at random and looped until you leave the race. Every song gets its turn before any comes back. Loops of 2, 4, 8, 16, 32 or 64 bars (in 4/4, at a whole BPM from 60 to 200) repeat exactly on the beat. Loops have no gap, except when `index.html` is opened from disk. With an empty folder the built-in tune plays. Sound effects stay above the kick drum and bass, and dip a little on each kick; `BASS_ROOM` and `DUCK` in `src/audio.js` set how much. At the finish the song goes muffled in slow motion and bursts back on its next bar, just as your place appears. Against a friend the race stays at normal speed, because both share one clock.
 `npm run build` and `npm start` also refresh the list. The race server reads the folder itself, so there step 2 is not needed.
 On a public site anyone can download the songs, so use music you are allowed to share. GitHub refuses files over 100 MB, or over 25 MB when uploaded on its website.
 
@@ -125,7 +137,10 @@ What is done, what is untested and what comes next is in `PROGRESS.md`.
 - `src/rider.js`: riding and kick animation, hit reactions, ragdoll
 - `src/Helpers/PhysicsHelpers.js`: impulses and contacts between bikes
 - `src/looks.js`: colours, sun, haze and film grade of each look
-- `src/world.js`: course, islands, scenery, ramps
+- `src/tracks.js`: the shape of each track, with its ramps, boost cells and islands
+- `src/skills.js`: timing of kicks, counters and drifts
+- `src/world.js`: course, ground, scenery, ramps
+- `src/city.js`: houses, bridges, streets and canals of the city track
 - `src/touch.js`: phone controls
 - `src/songs.js`: picks a song of the `music` folder for each race and loops it; `server/songs.js` makes the list
 - `src/net/`: racing a friend: lobby, server link, prediction of the other bike, shared rules

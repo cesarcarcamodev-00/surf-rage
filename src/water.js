@@ -211,6 +211,9 @@ export class Water {
     return g;
   }
 
+  /** Depth decides colour, foam and wave height, so the water has to know the ground of the current track. */
+  setTerrain(terrain) { this.uniforms.uTerrain.value = terrain.texture; }
+
   setQuality(reflections, detail) {
     this.mirrorScale = MIRROR[reflections];
     if (reflections === 'ultra') this.mirror.layers.enable(2); else this.mirror.layers.disable(2);

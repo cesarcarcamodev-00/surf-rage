@@ -6,11 +6,11 @@ canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block}
 button{font:inherit;color:inherit;border:0;cursor:pointer}
 button:focus-visible{outline:3px solid var(--white);outline-offset:3px}
 kbd{font:700 13px/1 var(--text);background:#fff;color:var(--ink);padding:5px 8px;border-radius:5px;display:inline-block;box-shadow:0 2px 0 #9cc4d6}
-#hud,#menu,#settings,#fps,.panel,#loading,#error{display:none}
+#hud,#menu,#settings,#finale,#fps,.panel,#loading,#error{display:none}
 body[data-screen=race] #hud,body[data-screen=pause] #hud{display:block}
 .show-fps #fps{display:block}
 body[data-screen=menu] #menu,body[data-screen=settings] #settings{display:flex}
-body[data-screen=lobby] #lobby,body[data-screen=finished] #results,body[data-screen=pause] #paused{display:block}
+body[data-screen=lobby] #lobby,body[data-screen=results] #results,body[data-screen=pause] #paused{display:block}
 body[data-screen=loading] #loading,body[data-screen=error] #error{display:grid}
 #loading,#error{position:fixed;inset:0;place-items:center;font:italic 900 clamp(20px,3vw,34px)/1.3 var(--display);text-align:center;padding:24px}
 
@@ -45,6 +45,10 @@ body[data-screen=loading] #loading,body[data-screen=error] #error{display:grid}
 .prompt{position:absolute;top:52%;display:flex;align-items:center;gap:10px;font:italic 900 22px/1 var(--display);opacity:0;transition:opacity .12s}
 .prompt kbd{font-size:20px;padding:9px 12px}
 .prompt.on{opacity:1}
+.prompt.level,.prompt.threat{transform:scale(1.25)}.prompt.level{color:var(--sun)}.prompt.threat{color:#fff;background:var(--pink);padding:8px 14px;border-radius:8px}
+#drift{position:absolute;left:50%;top:66%;width:170px;margin-left:-85px;text-align:center;opacity:0;transition:opacity .15s;--c:var(--aqua)}
+#drift.on{opacity:1}#drift.full{--c:var(--sun)}#drift.late{--c:var(--pink)}
+#drift small{font:italic 900 15px/1.5 var(--display)}#drift .bar i{background:var(--c)}#drift.full .bar{box-shadow:0 0 16px 3px var(--c)}
 #kickL{right:calc(50% + 150px)}#kickR{left:calc(50% + 150px)}
 #count{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;font:italic 900 clamp(110px,20vw,240px)/1 var(--display);color:var(--sun);-webkit-text-stroke:6px var(--ink);paint-order:stroke fill;opacity:0;padding-bottom:16vh}
 #count.pop{animation:pop .95s both cubic-bezier(.15,.9,.3,1)}
@@ -122,6 +126,9 @@ body:is([data-screen=settings],[data-screen=menu]) #fps{left:auto;right:14px;tra
 #touchGo{right:var(--r);bottom:var(--b);width:124px;height:124px;font-size:34px!important;background:rgba(53,190,74,.72)!important}
 #touchKick{left:var(--l);bottom:var(--b);width:108px;height:108px;font-size:24px!important;opacity:.75}
 #touchKick.ready{opacity:1;background:var(--pink)!important}
+#touchKick.level{background:var(--sun)!important;color:var(--ink);box-shadow:0 0 20px 5px var(--sun)}
+#touchKick.threat{background:#e3102f!important;box-shadow:0 0 0 5px #fff}
+body.touch[data-screen] #touchKick.threat{font-size:15px!important;padding:0}
 #touchBoost{left:calc(var(--l) + 100px);bottom:calc(var(--b) + 74px);width:86px;height:86px;opacity:.6}
 #touchBoost.ready{opacity:1;background:rgba(255,196,0,.85)!important;color:var(--ink)}
 #touchSteer{display:flex;gap:8px;left:var(--l);bottom:var(--b)}
@@ -174,7 +181,7 @@ body:is([data-screen=settings],[data-screen=menu]) #fps{left:auto;right:14px;tra
   .touch .stats{top:calc(var(--top) + 62px);left:18px;gap:14px}
   .touch #map{top:calc(var(--top) + 56px);right:12px;width:96px;height:96px}
   .touch #fps{top:var(--top)}.touch #ping{top:calc(var(--top) + 30px)}
-  .touch #calls{top:24%}
+  .touch #calls{top:24%}.touch #drift{top:46%}
   #touchSteer span{width:clamp(66px,22vw,96px);height:116px}
   body.touch[data-screen] #touchGo{width:116px;height:116px}
   body.touch[data-screen] #touchKick{left:auto;right:calc(var(--r) + 100px);bottom:calc(var(--b) + 128px);width:86px;height:86px;font-size:21px!important}
@@ -202,6 +209,32 @@ body:is([data-screen=settings],[data-screen=menu]) #fps{left:auto;right:14px;tra
   .touch #menu .go{padding:18px 14px;font-size:18px}.touch #menu .plain{padding:12px 5px;font-size:15px}
 }
 @media (orientation:portrait) and (max-height:680px){.touch #menu .touch-help{display:none}}
+
+/* The finish: "Finish" at the line, then the place slams in on the beat, then the buttons */
+body[data-screen=finished] #finale{display:flex}
+#finale{position:fixed;inset:0;flex-direction:column;justify-content:center;align-items:flex-start;gap:14px;padding:9vh max(6vw,env(safe-area-inset-right)) 9vh max(6vw,env(safe-area-inset-left));text-shadow:0 3px 14px rgba(0,24,40,.6);--medal:#fff}
+#finale[data-place="1"]{--medal:var(--sun)}#finale[data-place="2"]{--medal:#dfeaf2}#finale[data-place="3"]{--medal:#ffa45c}
+#finale::before,#finale::after{content:"";position:absolute;left:0;right:0;height:6vh;background:#020d14;animation:bar .5s both cubic-bezier(.2,.9,.3,1)}
+#finale::before{top:0;transform-origin:top}#finale::after{bottom:0;transform-origin:bottom}
+@keyframes bar{from{transform:scaleY(0)}}
+#finale .line{position:absolute;inset:0;display:grid;place-items:center;font:italic 900 clamp(56px,13vw,170px)/1 var(--display);text-transform:uppercase;color:#fff;animation:line 1.1s both}
+@keyframes line{0%{opacity:0;transform:scale(1.25);letter-spacing:-.05em}12%{opacity:1}55%{opacity:1}100%{opacity:0;transform:none;letter-spacing:.12em}}
+#finale .place-in,#finale .actions{visibility:hidden}
+#finale:not([data-step="0"]) .line{display:none}
+#finale:not([data-step="0"]) .place-in{visibility:visible;animation:slam .42s both cubic-bezier(.15,.9,.25,1)}
+#finale[data-step="2"] .actions{visibility:visible;animation:rise .35s both}
+@keyframes slam{0%{transform:scale(2.6);opacity:0}45%{opacity:1}100%{transform:none}}
+@keyframes rise{from{opacity:0;transform:translateY(18px)}}
+#finale .big{display:flex;align-items:flex-start;font:italic 900 clamp(150px,44vh,400px)/.86 var(--display);color:var(--medal);-webkit-text-stroke:clamp(5px,1.2vh,10px) var(--ink);paint-order:stroke fill}
+#finaleTh{font-size:.3em;line-height:1.5;margin-left:.08em}
+#finale h2{font:italic 900 clamp(26px,6vh,54px)/1.1 var(--display);margin-top:10px}
+#finale p{font-size:clamp(16px,2.6vh,22px);font-variant-numeric:tabular-nums}
+#finale .actions{margin-top:8px;position:relative;z-index:1}#finale button{white-space:nowrap}
+@media (orientation:portrait){
+  #finale{align-items:center;text-align:center;justify-content:space-between}
+  #finale .big{justify-content:center;font-size:clamp(120px,min(48vw,23vh),300px)}#finale .actions{gap:4px;max-width:100%;flex-wrap:wrap;justify-content:center}#finale .go{padding:18px 22px;font-size:21px}#finale .plain{padding:12px 11px}
+}
+@media (prefers-reduced-motion:reduce){#finale *,#finale::before,#finale::after{animation-duration:.01s!important}#finale .line{animation:none}}
 
 /* Separate layers: a ticking clock must not repaint the whole race display. */
 .place,.stats,.gauges,#board,#map,#calls,#fps{contain:layout style;will-change:transform}

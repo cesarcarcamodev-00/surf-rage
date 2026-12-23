@@ -4,6 +4,7 @@ import { createBike } from './bike.js';
 import { applyImpulse, collide } from './Helpers/PhysicsHelpers.js';
 import { KICK_WAIT, ZONE_DAMAGE } from './net/rules.js';
 import { Rider } from './rider.js';
+import { COUNTER_COST, DRIFT, driftBurst, driftCharge, gradeKick, KICK_FORCE } from './skills.js';
 
 const V = THREE.Vector3;
 const MASS = 380, INERTIA = new V(340, 360, 95), GRAVITY = 9.81;
@@ -58,7 +59,7 @@ export class Racer {
 
   reset(s, lane) {
     this.place(s, lane);
-    Object.assign(this, { dist: s, lap: 1, balance: 100, boost: this.isPlayer ? 25 : 45, state: 'ride', timer: 0, kick: null, kickCooldown: 0, airTime: 0, wet: 1, finished: 0, offTime: 0, stuck: 0, protect: 0, kos: 0, upside: 0, slam: 0, sore: 0, boosting: false, lateral: 0, power: 1, invuln: 0, stun: 0 });
+    Object.assign(this, { dist: s, lap: 1, balance: 100, boost: this.isPlayer ? 25 : 45, state: 'ride', timer: 0, kick: null, kickCooldown: 0, airTime: 0, wet: 1, finished: 0, offTime: 0, stuck: 0, protect: 0, kos: 0, upside: 0, slam: 0, sore: 0, boosting: false, lateral: 0, power: 1, invuln: 0, stun: 0, attack: null, drift: { held: 0, side: 0 }, burst: 0 });
     this.rider.recover();
     this.input.throttle = this.input.brake = this.input.steer = 0;
   }
@@ -134,17 +135,22 @@ export class Racer {
     const latV = this.vel.dot(this.X);
     this.lateral = latV;
     const throttle = manned ? input.throttle : 0;
-    this.boosting = manned && input.boost && this.boost > 0 && throttle > 0;
-    if (this.boosting) this.boost = Math.max(this.boost - 27 * dt, 0);
+    const spending = manned && input.boost && this.boost > 0 && throttle > 0;
+    if (spending) this.boost = Math.max(this.boost - 27 * dt, 0);
+    this.burst = manned ? Math.max(this.burst - dt, 0) : 0;
+    this.boosting = spending || (this.burst > 0 && throttle > 0);
+    const sliding = this.drift.held > DRIFT.slide;
     if (nozzleWet || onRamp) {
-      const thrust = THRUST * throttle * this.power * (this.boosting ? 1.6 : 1) - (manned ? input.brake : 0) * (speed > 0 ? 3600 : 1700);
+      const thrust = THRUST * throttle * this.power * (this.boosting ? (spending && this.burst > 0 ? 1.95 : 1.6) : 1) - (manned ? input.brake : 0) * (speed > 0 ? 3600 : 1700);
       force.addScaledVector(this.Z, thrust);
       torque.addScaledVector(this.X, -thrust * 0.1); // Bow lifts under power.
     }
     if (wet > 0) {
       force.addScaledVector(this.Z, -(DRAG * speed * Math.abs(speed) + 25 * speed + (manned ? 0 : 260 * speed)) * wet);
-      const grip = manned ? 2.9 : 1.2;
+      const grip = !manned ? 1.2 : sliding ? 1.9 : 2.9;
       force.addScaledVector(this.X, -MASS * grip * latV * wet);
+      // A drift carries its speed round the bend: most of what the slide scrubs off drives the bike on.
+      if (sliding && speed > 5) force.addScaledVector(this.Z, MASS * grip * wet * Math.min((latV * latV) / speed, 7) * 0.85);
     } else force.addScaledVector(this.vel, -0.35 * this.vel.length());
 
     // Torques below act in bike space.
@@ -154,7 +160,7 @@ export class Racer {
     const wobble = this.stun * Math.sin(time * 13 + this.index * 2);
     const steer = manned ? clamp(input.steer * (1 - this.stun * 0.45) + wobble * 0.5, -1, 1) : 0;
     const authority = smoothstep(0.5, 9, Math.abs(speed)) * (0.35 + 0.65 * Math.max(throttle, 0.45)) * (speed < -0.5 ? -1 : 1);
-    const wantYaw = steer * lerp(1.7, 1.12, smoothstep(8, 32, speed)) * authority + steer * 0.35 * throttle;
+    const wantYaw = (sliding ? 0.38 : 1) * steer * lerp(1.7, 1.12, smoothstep(8, 32, speed)) * authority + steer * 0.35 * throttle;
     torque.y += (wantYaw - this.omega.y) * INERTIA.y * (5.5 * wet + 0.35);
     // Rider leans into the turn; the hull banks with them.
     const wantRoll = -steer * 0.5 * smoothstep(3, 20, speed);
@@ -178,10 +184,49 @@ export class Racer {
   /** Starts a kick; side is +1 for left and -1 for right. */
   tryKick(side) {
     if (!this.riding || this.kick || this.kickCooldown > 0) return false;
-    this.kick = { t: 0, side, done: false };
+    this.kick = { t: 0, side, done: false, force: 1 };
     this.kickCooldown = KICK_WAIT;
-    if (this.isPlayer) this.world.net?.kicked(side);
+    if (this.isPlayer) { this.world.net?.kicked(side); this.#timeKick(side); }
     return true;
+  }
+
+  /** The rival about to kick this rider, from the wind-up until the boot lands. */
+  attacker() {
+    return this.world.racers.find((o) => o !== this && !o.puppet && o.riding && (o.attack ? o.attack.target === this : o.kick?.target === this && !o.kick.done && !o.kick.blocked)) || null;
+  }
+
+  /** +1 when the other bike is on the left, -1 on the right. */
+  sideOf(o) { return Math.sign(_v.subVectors(o.pos, this.pos).dot(this.X)) || 1; }
+
+  /** The player's timing decides how much a kick does, and whether the rival can answer it. */
+  #timeKick(side) {
+    const { kick, world } = this, { difficulty, racers } = world, foe = this.attacker();
+    if (foe && this.sideOf(foe) === side) {
+      foe.countered(this); foe.attack = null; if (foe.kick) foe.kick.blocked = true;
+      kick.grade = 'counter'; kick.force = KICK_FORCE.counter;
+      return;
+    }
+    const target = this.findTarget(racers, side, 3.2);
+    kick.grade = target ? gradeKick(_v.subVectors(target.pos, this.pos).dot(this.Z)) : 'fair';
+    kick.force = Math.max(KICK_FORCE[kick.grade], target?.puppet ? 0 : difficulty.forgive);
+    if (!target || kick.grade === 'perfect') return;
+    if (kick.grade === 'poor' && kick.force < 1) this.stun = Math.max(this.stun, 0.4);
+    if (target.puppet) return;
+    const luck = Math.random();
+    if (luck < difficulty.counter && target.kickCooldown <= 0.5) { kick.blocked = true; this.countered(target); } else if (luck < difficulty.counter + difficulty.dodge) {
+      kick.blocked = true;
+      target.vel.addScaledVector(this.X, side * 4.5);
+      world.events.push({ type: 'dodged', racer: target, target: this });
+    }
+  }
+
+  /** This rider's kick was caught by `by`: no hit, and a moment off balance. */
+  countered(by) {
+    const side = this.sideOf(by);
+    this.balance = Math.max(this.balance - COUNTER_COST, Math.min(this.balance, 5)); this.sore = 5; this.stun = Math.max(this.stun, 0.9);
+    if (this.rider.shown !== false) this.rider.jolt(-side * 3, 0.4, -0.6);
+    this.vel.addScaledVector(this.X, -side * 2.5);
+    this.world.events.push({ type: 'counter', racer: by, target: this, at: this.pos.clone().setY(this.pos.y + 1) });
   }
 
   /** A kick made on another device, joined partway through to make up for the delay. */
@@ -241,6 +286,8 @@ export class Racer {
       this.lastVel.copy(this.vel);
     }
 
+    if (this.isPlayer) this.#updateDrift(dt);
+    if (!this.riding) this.attack = null;
     if (this.kick) this.#updateKick(dt, racers);
     if (this.state === 'fallen') {
       const { splash: sp, knock } = R.updateRagdoll(dt, this.world, this);
@@ -265,6 +312,22 @@ export class Racer {
     R.finish(this.state === 'fallen', dt, ocean.height(R.joints.chest.x, R.joints.chest.z, time));
     this.model.handle.quaternion.setFromAxisAngle(HANDLE_AXIS, R.steer * 0.42);
     this.#updateWake(dt);
+  }
+
+  /** Holding a hard turn slides the bike and charges it; steering out in time pays with a burst of speed. */
+  #updateDrift(dt) {
+    const d = this.drift, { steer, throttle } = this.input, side = Math.sign(steer);
+    if (!this.riding || !this.world.racing) { d.held = 0; d.lost = false; return; }
+    const turning = Math.abs(steer) > 0.72 && (!d.side || side === d.side);
+    if (turning && this.speed > 13 && throttle > 0) {
+      if (this.wet > 0.1 && !d.lost) d.held += dt;
+      d.side = side;
+      if (d.held > DRIFT.lost) { d.held = 0; d.lost = true; this.stun = Math.max(this.stun, 0.45); this.vel.multiplyScalar(0.88); this.world.events.push({ type: 'spill', racer: this }); }
+      return;
+    }
+    const charge = driftCharge(d.held), burst = turning ? 0 : driftBurst(charge);
+    if (burst) { this.burst = burst; this.world.events.push({ type: 'drift', racer: this, full: charge === 1 }); }
+    d.held = 0; d.side = 0; d.lost = false;
   }
 
   /** How wet rider and bike look: spray at speed, a big splash or a swim soaks them, wind dries them slowly. */
@@ -323,7 +386,8 @@ export class Racer {
       if (k.t >= KICK_END) this.kick = null;
       return;
     }
-    if (!k.target && !k.done && k.t < KICK_HIT) { k.target = this.findTarget(racers, k.side, 3); k.high = Math.random() < 0.28; }
+    if (k.blocked) k.target = null;
+    else if (!k.target && !k.done && k.t < KICK_HIT) { k.target = this.findTarget(racers, k.side, 3); k.high = Math.random() < 0.28; }
     const t = k.target;
     if (t && !k.done) {
       _v.subVectors(t.pos, this.pos);
@@ -349,26 +413,26 @@ export class Racer {
   /** Momentum passes from the boot to the body it hits, then into that bike, and back into the kicker. */
   #landKick(target, side, { zone, at }, foot) {
     const push = this.X.clone().multiplyScalar(side).setY(0).normalize();
-    const closing = clamp(_v.subVectors(this.vel, target.vel).dot(push), 0, 8), power = 1 + closing * 0.06 + (this.boosting ? 0.2 : 0);
+    const closing = clamp(_v.subVectors(this.vel, target.vel).dot(push), 0, 8), { force, grade } = this.kick, power = (1 + closing * 0.06 + (this.boosting ? 0.2 : 0)) * force, shove = Math.min(power, 1.7);
     push.y = zone === 'head' ? 0.12 : 0.22;
-    applyImpulse(this, _n.copy(push).multiplyScalar(MASS * 4.3 * power).multiplyScalar(-0.34), foot, 0.12);
+    applyImpulse(this, _n.copy(push).multiplyScalar(MASS * 4.3 * shove).multiplyScalar(-0.34), foot, 0.12);
     this.rider.jolt(-side * 1.6, 0, -0.3);
     if (target.puppet) {
       // Show the blow at once; whether it counts is up to the server.
-      target.takeHit(this, { zone, at, push, power, damage: 0 });
+      target.takeHit(this, { zone, at, push, power: shove, damage: 0, grade });
       this.world.net.claim(target, side, { zone, at, push, power });
       return;
     }
     const damage = (this.isPlayer ? 46 : target.isPlayer ? 22 * this.world.difficulty.damage : 32) * power * ZONE_DAMAGE[zone];
     if (!this.isPlayer) this.boost = Math.min(this.boost + 12, 100);
-    target.takeHit(this, { zone, at, push, power, damage, ko: target.balance - damage <= 0 });
+    target.takeHit(this, { zone, at, push, power: shove, damage, grade, ko: target.balance - damage <= 0 });
   }
 
   /**
    * Suffers a kick. `push` is its direction, `at` the world point struck.
    * Online, `confirmed` marks the server's ruling and `seen` a blow this screen has already shown.
    */
-  takeHit(by, { zone, at, push, power = 1, damage, ko, confirmed, seen }) {
+  takeHit(by, { zone, at, push, power = 1, damage, ko, confirmed, seen, grade }) {
     if (!this.riding) return;
     if (!this.puppet) { this.balance = ko ? 0 : confirmed ? Math.max(this.balance - damage, 1) : this.balance - damage; this.sore = 5; }
     const weak = 1 - clamp(this.balance / 100, 0, 1), force = clamp(((damage || 40) / 60) * (0.75 + weak * 0.6), 0.25, 1);
@@ -381,7 +445,7 @@ export class Racer {
       this.rider.strike(this.toLocal(_t.copy(at)), blow, force);
       this.stun = Math.max(this.stun, force * 0.9);
     }
-    this.world.events.push({ type: damage ? 'hit' : 'touch', racer: by, target: this, at, force, zone, seen });
+    this.world.events.push({ type: damage ? 'hit' : 'touch', racer: by, target: this, at, force, zone, seen, grade });
     if (ko) this.knockOff(push.multiplyScalar(3.6 + force * 2).setY(1.5), by, at, confirmed);
   }
 
@@ -389,7 +453,7 @@ export class Racer {
   knockOff(push, by, at, confirmed = false) {
     // A bike ridden elsewhere only falls when its own device or the server says so.
     if (!this.riding || (this.puppet && !confirmed)) return;
-    this.state = 'fallen'; this.timer = this.isPlayer ? 2.4 : 3; this.kick = null; this.balance = 0; this.stun = 0;
+    this.state = 'fallen'; this.timer = this.isPlayer ? 2.4 : 3; this.kick = this.attack = null; this.balance = 0; this.stun = 0;
     if (this.isPlayer && !confirmed) this.world.net?.fell(push, by);
     const side = push.dot(this.X), cling = Math.random() < 0.75 ? (side > 0 ? 'R' : 'L') : null;
     // Torn off sideways, the rider drags the bike over a little.
@@ -404,7 +468,7 @@ export class Racer {
     this.place(s, clamp((this.slot - 3.5) * 2, -8, 8));
     this.dist = s;
     this.vel.copy(this.world.course.tangentAt(s)).multiplyScalar(9);
-    Object.assign(this, { state: 'ride', offTime: 0, stuck: 0, upside: 0, kick: null, stun: 0, balance: Math.max(this.balance, 60), invuln: 2 });
+    Object.assign(this, { state: 'ride', offTime: 0, stuck: 0, upside: 0, kick: null, attack: null, stun: 0, balance: Math.max(this.balance, 60), invuln: 2 });
     this.rider.recover();
   }
 
@@ -418,6 +482,30 @@ export class Racer {
   }
 }
 const HANDLE_AXIS = new V(0, 0.92, -0.39).normalize();
+
+/** A bike against something that does not move. nx, nz points away from it. */
+function hitSolid(r, nx, nz, world) {
+  const rel = r.vel.x * nx + r.vel.z * nz;
+  if (rel >= 0) return;
+  const before = _v.copy(r.vel).clone();
+  collide(r, null, _p.set(r.pos.x - nx * 0.9, r.pos.y + 0.1, r.pos.z - nz * 0.9), _n.set(-nx, 0, -nz), 0.25, 0.35);
+  if (rel >= -4) return;
+  r.balance -= -rel * 3; r.stun = Math.max(r.stun, clamp(-rel / 20, 0, 0.8)); r.rider.jolt(nx * r.X.x * rel * -0.1, 0, 0);
+  // The bike stops; the rider does not.
+  if (r.balance <= 0 && r.riding) r.knockOff(before.sub(r.vel).multiplyScalar(0.85).setY(2.4), null);
+  world.events.push({ type: 'bump', racer: r, target: r, at: r.pos.clone(), power: -rel });
+}
+
+/** The stone sides of a canal: turns a bike back before it climbs out. */
+function hitQuay(r, world) {
+  const { terrain } = world, { x, z } = r.pos, over = terrain.heightAt(x, z) + 2.4;
+  if (over <= 0) return;
+  const gx = terrain.heightAt(x + 2, z) - terrain.heightAt(x - 2, z), gz = terrain.heightAt(x, z + 2) - terrain.heightAt(x, z - 2), g = Math.hypot(gx, gz);
+  if (g < 0.2) return;
+  const back = Math.min((over * 4) / g, 0.5);
+  r.pos.x -= (gx / g) * back; r.pos.z -= (gz / g) * back;
+  hitSolid(r, -gx / g, -gz / g, world);
+}
 
 /** Hull against hull, buoys and moored obstacles. */
 const _hit = new V();
@@ -447,6 +535,7 @@ export function resolveCollisions(racers, world) {
     world.events.push({ type: 'bump', racer: a, target: b, at: _hit.clone(), power: speed });
   }
   for (const r of racers) {
+    if (world.terrain.track.city && !r.puppet) hitQuay(r, world);
     for (const buoy of world.world.buoys) {
       const dx = buoy.x + buoy.ox - r.pos.x, dz = buoy.z + buoy.oz - r.pos.z;
       if (dx * dx + dz * dz > 5) continue;
@@ -463,16 +552,9 @@ export function resolveCollisions(racers, world) {
     for (const o of world.world.obstacles) {
       const dx = r.pos.x - o.x, dz = r.pos.z - o.z, d = Math.hypot(dx, dz), min = o.r + 0.9;
       if (d > min || d < 1e-3) continue;
-      const nx = dx / d, nz = dz / d, rel = r.vel.x * nx + r.vel.z * nz;
+      const nx = dx / d, nz = dz / d;
       r.pos.x = o.x + nx * min; r.pos.z = o.z + nz * min;
-      if (rel < 0) {
-        const before = _v.copy(r.vel).clone();
-        collide(r, null, _p.set(r.pos.x - nx * 0.9, r.pos.y + 0.1, r.pos.z - nz * 0.9), _n.set(-nx, 0, -nz), 0.25, 0.35);
-        if (rel < -4) { r.balance -= -rel * 3; r.stun = Math.max(r.stun, clamp(-rel / 20, 0, 0.8)); r.rider.jolt(nx * r.X.x * rel * -0.1, 0, 0);
-          // The bike stops; the rider does not.
-          if (r.balance <= 0 && r.riding) r.knockOff(before.sub(r.vel).multiplyScalar(0.85).setY(2.4), null);
-          world.events.push({ type: 'bump', racer: r, target: r, at: r.pos.clone(), power: -rel }); }
-      }
+      hitSolid(r, nx, nz, world);
     }
     if (r.balance <= 0 && r.riding) r.knockOff(r.X.clone().multiplyScalar(Math.random() < 0.5 ? 2.4 : -2.4).setY(1.4), null);
   }

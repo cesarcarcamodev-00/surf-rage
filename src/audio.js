@@ -2,7 +2,17 @@ import { clamp } from './Helpers/MathHelpers.js';
 import { Songs } from './songs.js';
 
 /** Loudness of songs next to the engine and splashes; finished recordings are loud. */
-const SONG_LEVEL = 0.45;
+const SONG_LEVEL = 0.68;
+
+/** The built-in tune. */
+const TUNE_LEVEL = 0.3;
+/** Loudness of the engine next to the music: idling, and added at full throttle. */
+const ENGINE = [0.03, 0.036];
+
+/** Effects stay above this many hertz; below it is room for the kick drum and bass of the music. */
+const BASS_ROOM = 220;
+/** How far effects step back on a kick drum: strength, and the most they can lose. */
+const DUCK = [2.2, 0.5];
 
 /** Every effect is synthesised. Music is the songs in the music folder, or a synthesised loop when there are none. */
 export class Sound {
@@ -10,7 +20,7 @@ export class Sound {
 
   setLevels(volume, music) {
     this.volume = volume; this.musicVolume = music;
-    if (this.musicGain) this.musicGain.gain.value = 0.2 * music;
+    if (this.musicGain) this.musicGain.gain.value = TUNE_LEVEL * music;
     this.setMuted(this.muted);
   }
 
@@ -22,6 +32,10 @@ export class Sound {
     this.master = c.createGain(); this.master.gain.value = this.muted ? 0 : this.volume;
     const comp = c.createDynamicsCompressor();
     this.master.connect(comp).connect(c.destination);
+    this.effects = c.createGain(); this.duck = c.createGain();
+    const room = [0.54, 1.31].map((q) => { const f = c.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = BASS_ROOM; f.Q.value = 20 * Math.log10(q); return f; });
+    this.effects.connect(room[0]).connect(room[1]).connect(this.duck).connect(this.master);
+    const beat = this.#beatFollower();
     const buf = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
     this.noise = buf;
@@ -37,19 +51,27 @@ export class Sound {
       o.type = type; a.gain.value = g; o.connect(a).connect(shaper); o.start();
       return { o, ratio };
     });
-    shaper.connect(this.engineFilter).connect(this.engineGain).connect(this.master);
+    shaper.connect(this.engineFilter).connect(this.engineGain).connect(this.effects);
     const loop = (type, freq, q) => {
       const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
       s.buffer = buf; s.loop = true; f.type = type; f.frequency.value = freq; f.Q.value = q; g.gain.value = 0;
-      s.connect(f).connect(g).connect(this.master); s.start();
+      s.connect(f).connect(g).connect(this.effects); s.start();
       return { f, g };
     };
     this.wash = loop('bandpass', 900, 0.5);
     this.sea = loop('lowpass', 420, 0.3);
     this.sea.g.gain.value = 0.09;
-    this.musicGain = c.createGain(); this.musicGain.gain.value = 0.2 * this.musicVolume; this.musicGain.connect(this.master);
+    this.musicGain = c.createGain(); this.musicGain.gain.value = TUNE_LEVEL * this.musicVolume; this.musicGain.connect(this.master); this.musicGain.connect(beat);
     this.stepIndex = 0; this.nextStep = c.currentTime + 0.1;
-    this.songs.start(c);
+    this.songs.start(c, beat);
+  }
+
+  /** Turns effects down for as long as the bass of whatever is connected to it sounds. */
+  #beatFollower() {
+    const c = this.ctx, shape = (fn) => { const s = c.createWaveShaper(); s.curve = Float32Array.from({ length: 1025 }, (_, i) => fn(Math.abs(i / 512 - 1))); return s; };
+    const [low, smooth] = [150, 14].map((hz) => { const f = c.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = hz; return f; });
+    low.connect(shape((v) => v)).connect(smooth).connect(shape((v) => -Math.min(v * DUCK[0], DUCK[1]))).connect(this.duck.gain);
+    return low;
   }
 
   setMuted(m) {
@@ -64,8 +86,8 @@ export class Sound {
     const f = 42 + clamp(Math.abs(speed) / 32, 0, 1.4) * 74 + load * 34 + (boosting ? 22 : 0);
     this.osc.forEach(({ o, ratio }) => o.frequency.setTargetAtTime(f * ratio, t, 0.07));
     this.engineFilter.frequency.setTargetAtTime(260 + load * 1300 + Math.abs(speed) * 22, t, 0.08);
-    this.engineGain.gain.setTargetAtTime(0.09 + throttle * 0.1, t, 0.08);
-    this.wash.g.gain.setTargetAtTime(clamp(Math.abs(speed) / 34, 0, 1) * 0.2 * wet, t, 0.05);
+    this.engineGain.gain.setTargetAtTime(ENGINE[0] + throttle * ENGINE[1], t, 0.08);
+    this.wash.g.gain.setTargetAtTime(clamp(Math.abs(speed) / 34, 0, 1) * 0.13 * wet, t, 0.05);
     this.wash.f.frequency.setTargetAtTime(600 + Math.abs(speed) * 38, t, 0.1);
   }
 
@@ -74,10 +96,10 @@ export class Sound {
     const c = this.ctx, t = c.currentTime, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     s.buffer = this.noise; f.type = type; f.frequency.setValueAtTime(freq, t); f.frequency.exponentialRampToValueAtTime(freq * sweep, t + dur);
     g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    s.connect(f).connect(g).connect(this.master); s.start(t, Math.random()); s.stop(t + dur);
+    s.connect(f).connect(g).connect(this.effects); s.start(t, Math.random()); s.stop(t + dur);
   }
 
-  #tone(freq, dur, vol, type = 'sine', to = freq, at = 0, out = this.master) {
+  #tone(freq, dur, vol, type = 'sine', to = freq, at = 0, out = this.effects) {
     if (!this.ctx) return;
     const c = this.ctx, t = at || c.currentTime, o = c.createOscillator(), g = c.createGain();
     o.type = type; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(to, t + dur);
@@ -86,11 +108,20 @@ export class Sound {
   }
 
   splash(p) { this.#burst(1500 + p * 900, 0.35 + p * 0.5, 0.35 * p, 'lowpass', 0.2); }
-  hit(v = 1) { this.#tone(170, 0.22, 0.8 * v, 'sine', 42); this.#burst(2600, 0.09, 0.55 * v, 'bandpass', 0.4); }
-  bump(v = 1) { this.#tone(95, 0.16, 0.5 * v, 'triangle', 45); this.#burst(700, 0.1, 0.35 * v); }
+  // Knocks and cracks rather than thumps: a falling low tone sounds like an extra, badly timed kick drum.
+  hit(v = 1) { this.#tone(560, 0.13, 0.42 * v, 'triangle', 240); this.#burst(2600, 0.09, 0.55 * v, 'bandpass', 0.4); }
+  bump(v = 1) { this.#tone(380, 0.09, 0.3 * v, 'triangle', 230); this.#burst(1300, 0.1, 0.35 * v); }
   pickup() { [880, 1320, 1760].forEach((f, i) => setTimeout(() => this.#tone(f, 0.14, 0.16, 'triangle'), i * 45)); }
   whoosh() { this.#burst(500, 0.2, 0.25, 'bandpass', 3.5); }
   ko() { [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => this.#tone(f, 0.22, 0.2, 'square'), i * 65)); }
+  /** Crossing the line: everything seems to slow down. */
+  finish() { this.#tone(900, 1.1, 0.22, 'triangle', 240); this.#burst(3800, 1.1, 0.4, 'lowpass', 0.05); }
+  /** Under the big place number. The song brings the bass, on the same beat. */
+  slam() { this.#tone(620, 0.45, 0.4, 'triangle', 230); this.#burst(5200, 1.5, 0.35, 'highpass', 0.7); this.#burst(900, 0.25, 0.6); }
+  /** A rival winds up for a kick. Noise has no pitch, so these fit any song. */
+  warn() { this.#burst(5200, 0.07, 0.4, 'bandpass', 0.9); setTimeout(() => this.#burst(6400, 0.07, 0.4, 'bandpass', 0.9), 90); }
+  /** Out of a drift. */
+  release(full) { this.#burst(700, full ? 0.55 : 0.3, full ? 0.5 : 0.3, 'bandpass', 5); }
   beep(go) { this.#tone(go ? 1046 : 523, go ? 0.7 : 0.2, 0.3, 'square'); }
 
   /** Sixteen-step surf rock loop: tom-heavy drums, walking bass and a tremolo-picked lead. */

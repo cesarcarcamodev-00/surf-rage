@@ -11,15 +11,19 @@ export class Lobby {
     setInterval(() => { if (this.link) $('ping').textContent = `Ping ${Math.round(this.link.ping)} ms`; }, 500);
   }
 
-  open(look) {
+  async open(look) {
     if (this.link) return;
-    this.#show('Connecting…');
     if (!location.protocol.startsWith('http')) { this.#noServer(); return; }
+    // The race starts seconds after the second player joins, too soon to build a track then.
+    $('lobbyLinks').replaceChildren(); this.#show('Getting the tracks ready…');
+    await this.game.prepareTracks();
+    if (this.link || document.body.dataset.screen !== 'lobby') return;
+    this.#show('Connecting…');
     const link = (this.link = new NetLink(this.game, look, {
       lobby: (m) => { if (this.link === link) this.#update(m); },
-      start: (riders, you) => { if (this.link === link) this.game.startOnline(riders, you); },
+      start: (riders, you, track) => { if (this.link === link) this.game.startOnline(riders, you, track); },
       left: (racer) => this.game.hud.say(`${racer.name} left. The computer takes over`, 'info'),
-      refused: () => this.game.hud.say('Dodged', 'bad'),
+      refused: (reason) => { if (reason !== 'countered') this.game.hud.say('Dodged', 'bad'); },
       lost: (joined) => { if (this.link === link) this.#lost(joined); },
     }));
     document.body.classList.add('online');

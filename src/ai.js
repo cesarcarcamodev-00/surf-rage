@@ -26,8 +26,19 @@ export class Driver {
     input.brake = 0;
     // Keeps the pack together without making it obvious.
     const gap = r === player ? 0 : player.dist - r.dist;
-    r.power = this.skill * world.difficulty.speed * (1 + clamp(gap / 260, -0.2, 0.22));
+    r.power = this.skill * world.difficulty.speed * (1 + clamp(gap / 260, -world.difficulty.wait, 0.22));
+    this.#attack(dt, player);
     input.boost = r.boost > 25 && Math.abs(err) < 0.2 && (gap > 25 || this.hunting) && Math.sin(world.time * 0.7 + this.seed * 2) > 0.2;
+  }
+
+  /** The player gets to see a kick coming, and can answer it. */
+  #attack(dt, player) {
+    const r = this.racer, a = r.attack;
+    if (!a) return;
+    const gap = _t.subVectors(player.pos, r.pos), side = Math.sign(gap.dot(r.X)) || 1;
+    a.wait -= dt;
+    if (!r.riding || !player.riding || gap.length() > 4.5) { r.attack = null; return; }
+    if (a.wait <= 0) { r.attack = null; r.tryKick(side); r.kickCooldown = 1.7 + Math.random() * 2; }
   }
 
   #decide(racers, world) {
@@ -49,9 +60,14 @@ export class Driver {
       // Pull alongside to fight, otherwise leave room.
       this.want = clamp(lane + side * (this.hunting ? 1.9 : 3.6), -13, 13);
     }
-    if (world.racing && r.kickCooldown <= 0 && world.raceTime > 5) {
+    if (world.racing && r.kickCooldown <= 0 && !r.attack && world.raceTime > 5) {
       const target = r.findTarget(racers, 0, 2.7);
       if (target && Math.random() < this.aggression * world.difficulty.aggression) {
+        if (target.isPlayer) {
+          // One attack on the player at a time, so each can be answered.
+          if (!target.attacker()) r.attack = { target, wait: world.difficulty.windup };
+          return;
+        }
         r.tryKick(Math.sign(_t.subVectors(target.pos, r.pos).dot(r.X)) || 1);
         r.kickCooldown = 1.7 + Math.random() * 2;
       }
