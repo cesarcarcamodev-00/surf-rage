@@ -509,7 +509,7 @@ class Game {
       else if (e.type === 'drift') this.sound.release(e.full);
       else if (e.type === 'putBack') {
         if (e.shortcut) this.hud.say(t('Shortcut. Back to where you left'), 'info');
-        this.flash = 0.5; navigator.vibrate?.(60);
+        this.flash = 0.5; this.camYaw = Math.atan2(p.Z.x, p.Z.z); navigator.vibrate?.(60);
       } else if (e.type === 'spill') this.hud.say(t('Held too long'), 'bad');
       else if (e.type === 'bodySplash') {
         this.spray.burst(e.at, e.power, e.racer.vel); this.water.sim.splash(e.at.x, e.at.z, 1, 0.5);

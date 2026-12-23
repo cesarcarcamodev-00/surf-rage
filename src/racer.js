@@ -311,7 +311,7 @@ export class Racer {
       const tx = course.at(this.dist + 18 + this.speed * 0.5, 0, _v);
       const look = wrapAngle(Math.atan2(tx.x - this.pos.x, tx.z - this.pos.z) - Math.atan2(this.Z.x, this.Z.z));
       const glance = this.kick ? this.kick.side * 0.9 : 0;
-      R.updateRide(this.matrix, { steer: this.input.steer, speed: this.speed, air: this.airTime > 0.12, accel: this.accel, look: glance || clamp(look, -0.7, 0.7) * (this.world.racing ? 1 : 0), kick: this.kick, kickPoint }, dt);
+      R.updateRide(this.matrix, { steer: this.input.steer, speed: this.speed, air: this.airTime > 0.12, rise: this.vel.y, accel: this.accel, look: glance || clamp(look, -0.7, 0.7) * (this.world.racing ? 1 : 0), kick: this.kick, kickPoint }, dt);
       if (this.state === 'mount') {
         this.timer -= dt;
         R.blendFromSaved(1 - clamp(this.timer / 0.75, 0, 1));
@@ -349,6 +349,15 @@ export class Racer {
     this.world.events.push({ type: 'putBack', racer: this, shortcut });
   }
 
+  /** After a fall: level with the crash, inside the cones and facing along the track. A crash on a shortcut gains nothing. */
+  #backOnTrack() {
+    const { points, tangents } = this.world.course, c = points[this.courseIndex], tan = tangents[this.courseIndex];
+    if (this.out) this.dist = Math.min(this.dist, this.out.dist + this.out.path);
+    const lane = clamp((this.pos.x - c.x) * tan.z - (this.pos.z - c.z) * tan.x, -10, 10);
+    this.out = null; this.recover(lane); this.away = 0; this.balance = 100;
+    if (this.isPlayer) this.world.events.push({ type: 'putBack', racer: this });
+  }
+
   /** Share of the time off course that is left, or null while there is nothing to show. */
   get offCourseLeft() { return this.out && this.away > OFF_COURSE.free ? clamp(1 - (this.away - OFF_COURSE.free) / OFF_COURSE.limit, 0, 1) : null; }
 
@@ -383,6 +392,9 @@ export class Racer {
     const d = _v.length();
     if (d > 1.4) this.vel.addScaledVector(_v.normalize(), Math.min(d * 2.2, 16) * dt);
     if (this.timer <= 0) {
+      const { course, racing } = this.world, tan = course.tangents[this.courseIndex];
+      // Outside the cones, or facing somewhere the bike cannot leave without reversing, the race goes on from the track instead.
+      if (racing && !this.finished && (this.offset > CONES || this.Z.x * tan.x + this.Z.z * tan.z < 0.2)) { this.#backOnTrack(); return; }
       this.state = 'mount'; this.timer = 0.75;
       if (d > 5) { this.pos.set(R.center.x, this.pos.y, R.center.z); this.vel.multiplyScalar(0.2); this.prevPos.copy(this.pos); }
       R.savePose();
@@ -501,10 +513,10 @@ export class Racer {
     this.world.events.push({ type: 'ko', racer: by, target: this });
   }
 
-  recover() {
+  recover(lane = clamp((this.slot - 3.5) * 2, -8, 8)) {
     // Off course, back to where the bike left it.
     const s = this.out ? this.out.dist : this.dist;
-    this.place(s, this.out ? this.out.side * 10 : clamp((this.slot - 3.5) * 2, -8, 8));
+    this.place(s, this.out ? this.out.side * 10 : lane);
     this.dist = s;
     this.vel.copy(this.world.course.tangentAt(s)).multiplyScalar(9);
     Object.assign(this, { state: 'ride', offTime: 0, stuck: 0, upside: 0, out: null, kick: null, attack: null, stun: 0, balance: Math.max(this.balance, 60), invuln: 2 });

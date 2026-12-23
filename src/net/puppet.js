@@ -41,7 +41,8 @@ export class Puppet {
     // Keep drawing the bike where it was and let the difference fade.
     this.error.subVectors(r.pos, _p);
     this.twist.copy(r.quat).multiply(_q.conjugate());
-    if (first || this.error.length() > 7) { this.error.set(0, 0, 0); this.twist.identity(); r.pos.copy(_p); r.prevPos.copy(_p); }
+    const moved = this.error.length() > 7;
+    if (first || moved) { this.error.set(0, 0, 0); this.twist.identity(); r.pos.copy(_p); r.prevPos.copy(_p); }
     Object.assign(r, { balance: s.balance, dist: s.dist, airTime: s.air, wet: s.wet, boost: s.boosting ? 50 : 30, boosting: !!s.boosting });
     r.input.throttle = s.throttle; this.steer = s.steer;
     if (s.safe) r.invuln = 0.2;
@@ -51,7 +52,7 @@ export class Puppet {
     if (state === 'fallen') {
       this.center.set(s.cx, s.cy, s.cz);
       if (r.riding) r.knockOff(_v.copy(r.X).multiplyScalar(2).setY(1.4).clone(), null, undefined, true);
-    } else if (r.state === 'fallen') { r.state = 'mount'; r.timer = 0.75; r.rider.savePose(); }
+    } else if (r.state === 'fallen' && moved) { r.state = 'ride'; r.rider.recover(); } else if (r.state === 'fallen') { r.state = 'mount'; r.timer = 0.75; r.rider.savePose(); }
   }
 
   /** Replaces the physics step. */

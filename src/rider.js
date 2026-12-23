@@ -114,7 +114,7 @@ export class Rider {
       return m;
     });
     this.sway = v3(0, 0, 0); this.swayVel = v3(0, 0, 0);
-    this.steer = 0; this.stand = 0; this.look = 0; this.level = 2; this.clock = 0; this.shown = true; this.blinkAt = Math.random() * 3.7;
+    this.steer = 0; this.stand = 0; this.fly = 0; this.climb = 0; this.dip = 0; this.dipVel = 0; this.wasAir = false; this.look = 0; this.level = 2; this.clock = 0; this.shown = true; this.blinkAt = Math.random() * 3.7;
     this.recover();
     this.setBody('man');
   }
@@ -185,7 +185,7 @@ export class Rider {
    * Riding pose. The body is a damped mass on the bike: accelerations throw it
    * around while hands and feet stay planted through inverse kinematics.
    */
-  updateRide(matrix, { steer, speed, air, accel, look, kick, kickPoint }, dt) {
+  updateRide(matrix, { steer, speed, air, rise, accel, look, kick, kickPoint }, dt) {
     const j = this.local, s = this.sway, sv = this.swayVel, B = this.body, tone = this.tone;
     this.clock += dt;
     this.tone = Math.min(tone + dt * (0.35 + tone * 0.9), 1);
@@ -197,7 +197,15 @@ export class Rider {
     s.x = clamp(s.x, -0.42, 0.42); s.y = clamp(s.y, -0.2, 0.22); s.z = clamp(s.z, -0.25, 0.25);
     this.steer = damp(this.steer, steer, 7, dt);
     this.look = damp(this.look, look, 6, dt);
-    this.stand = damp(this.stand, clamp(speed / 26, 0, 1) * 0.55 + (air ? 0.7 : 0), 5, dt);
+    // In the air: tucked in while the bike climbs, weightless at the top, legs reaching for the water on the way down. Landing folds the knees.
+    if (this.wasAir && !air) this.dipVel += clamp(this.fallSpeed * 0.3, 0.3, 2.4);
+    if (air) this.fallSpeed = Math.max(-rise, 0);
+    this.wasAir = air;
+    this.fly = damp(this.fly, air ? 1 : 0, air ? 7 : 10, dt);
+    this.climb = damp(this.climb, air ? clamp(rise / 5, -1, 1) : 0, 7, dt);
+    for (let i = 0, h = dt / 2; i < 2; i++) { this.dipVel = (this.dipVel - this.dip * 95 * h) * Math.exp(-13 * h); this.dip = clamp(this.dip + this.dipVel * h, -0.05, 0.2); }
+    const { fly, climb, dip } = this, up = Math.max(climb, 0), down = Math.max(-climb, 0), top = fly * (1 - Math.abs(climb)), e = matrix.elements;
+    this.stand = damp(this.stand, air ? 1.5 - up * 1.5 - down * 0.7 : clamp(speed / 26, 0, 1) * 0.55, 6, dt);
     const st = this.steer, stand = this.stand;
 
     // Kick phases: lift the knee, snap out, hold, recover.
@@ -208,30 +216,42 @@ export class Rider {
       extend = smoothstep(0.13, 0.235, kick.t) * (1 - smoothstep(0.32, 0.48, kick.t));
     }
 
-    const lat = st * 0.34 + s.x * 1.5 - ks * (extend * 0.5 + chamber * 0.12);
-    const fwd = 0.6 + clamp(speed / 30, 0, 1) * 0.22 + s.z * 1.4 - s.y * 1.1 - extend * 0.25;
-    j.pelvis.set(st * 0.11 + s.x * 0.35 + ks * (extend * 0.13 - chamber * 0.03), 0.835 + stand * 0.17 + s.y * 0.65 + chamber * 0.09, -0.36 - stand * 0.09 + s.z * 0.4);
-    const dir = v3(Math.sin(lat), Math.cos(lat) * Math.cos(fwd), Math.cos(lat) * Math.sin(fwd));
-    j.belly.copy(j.pelvis).add(v3(dir.x * 0.5, 1, dir.z * 0.35).setLength(B.spine1));
-    j.chest.copy(j.belly).addScaledVector(dir, B.spine2);
-    const yaw = st * 0.3 + ks * extend * 0.35;
-    const side = v3(Math.cos(yaw), 0, -Math.sin(yaw)).addScaledVector(dir, -(Math.cos(yaw) * dir.x - Math.sin(yaw) * dir.z)).normalize();
-    j.shL.copy(j.chest).addScaledVector(side, B.shoulder).addScaledVector(dir, -0.01);
-    j.shR.copy(j.chest).addScaledVector(side, -B.shoulder).addScaledVector(dir, -0.01);
+    // The trunk stays closer to upright than the bike does while it flies.
+    const lat = st * 0.34 + s.x * 1.5 + clamp(e[1], -0.5, 0.5) * 0.6 * fly - ks * (extend * 0.5 + chamber * 0.12);
+    let fwd = 0.6 + clamp(speed / 30, 0, 1) * 0.22 + (clamp(e[9], -0.5, 0.5) * 0.6 + up * 0.25 - down * 0.15) * fly + top * 0.4 + dip * 1.6 + s.z * 1.4 - s.y * 1.1 - extend * 0.25;
+    j.pelvis.set(st * 0.11 + Math.sin(this.clock * 5) * 0.025 * fly + s.x * 0.35 + ks * (extend * 0.13 - chamber * 0.03), 0.835 + stand * 0.17 + s.y * 0.65 + chamber * 0.09 - dip, -0.36 - stand * 0.09 + s.z * 0.4 + (up * 0.06 - down * 0.2) * fly);
+    const q = new THREE.Quaternion().setFromAxisAngle(STEER_AXIS, st * 0.42), grips = { L: null, R: null };
+    for (const [k, sg] of [['L', 1], ['R', -1]]) grips[k] = v3(GRIP.x * sg, GRIP.y, GRIP.z).applyQuaternion(q).add(HANDLE_PIVOT);
+    const yaw = st * 0.3 + ks * extend * 0.35, dir = v3(0, 1, 0), side = v3(1, 0, 0), reach = (B.arm1 + B.arm2) * 0.97 + 0.07;
+    // Hands stay on the bars: when the arms are too short, the trunk leans in and follows them.
+    for (let i = 0; i < 6; i++) {
+      dir.set(Math.sin(lat), Math.cos(lat) * Math.cos(fwd), Math.cos(lat) * Math.sin(fwd));
+      j.belly.copy(j.pelvis).add(_x.set(dir.x * 0.5, 1, dir.z * 0.35).setLength(B.spine1));
+      j.chest.copy(j.belly).addScaledVector(dir, B.spine2);
+      side.set(Math.cos(yaw), 0, -Math.sin(yaw)).addScaledVector(dir, -(Math.cos(yaw) * dir.x - Math.sin(yaw) * dir.z)).normalize();
+      j.shL.copy(j.chest).addScaledVector(side, B.shoulder).addScaledVector(dir, -0.01);
+      j.shR.copy(j.chest).addScaledVector(side, -B.shoulder).addScaledVector(dir, -0.01);
+      let far = 0;
+      for (const k of ['L', 'R']) {
+        const over = (_y.subVectors(grips[k], j[`sh${k}`]).length() - reach) * smoothstep(0.5, 1, this.hold[k]);
+        if (over > far) { far = over; _z.copy(_y).normalize(); }
+      }
+      if (far < 0.002) break;
+      fwd = Math.min(fwd + far * 1.1, 1.35); j.pelvis.addScaledVector(_z, far * 0.6);
+    }
     const hipYaw = ks * extend * 0.5, hipRoll = ks * (chamber * 0.15 + extend * 0.25);
     const hs = v3(Math.cos(hipYaw), Math.sin(hipRoll), -Math.sin(hipYaw)).normalize();
     j.hipL.copy(j.pelvis).addScaledVector(hs, B.hip); j.hipR.copy(j.pelvis).addScaledVector(hs, -B.hip);
     j.hipL.y -= 0.03; j.hipR.y -= 0.03;
 
     // The head keeps its own horizon and looks where the rider is going.
-    const ly = this.look, up = dir.clone().multiplyScalar(0.45).add(v3(-lat * 0.25, 0.8, 0.16)).normalize();
-    j.head.copy(j.chest).addScaledVector(up, B.neck);
+    const ly = this.look, neck = dir.clone().multiplyScalar(0.45).add(v3(-lat * 0.25, 0.8, 0.16)).normalize();
+    j.head.copy(j.chest).addScaledVector(neck, B.neck);
     j.head.z += 0.03;
     const headSide = v3(Math.cos(ly), -lat * 0.35, -Math.sin(ly));
 
-    const q = new THREE.Quaternion().setFromAxisAngle(STEER_AXIS, st * 0.42);
     for (const [k, sg] of [['L', 1], ['R', -1]]) {
-      const grip = v3(GRIP.x * sg, GRIP.y, GRIP.z).applyQuaternion(q).add(HANDLE_PIVOT);
+      const grip = grips[k];
       const approach = grip.clone().sub(j[`sh${k}`]).normalize();
       const wrist = grip.addScaledVector(approach, -0.075); wrist.y += 0.012;
       // A hand knocked off the grip swings out for balance, then reaches back.
