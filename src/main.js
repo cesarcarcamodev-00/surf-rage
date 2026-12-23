@@ -28,13 +28,14 @@ const PRESETS = [
   { name: 'Sunny', a: '#ffc800', b: '#e3202f', sex: 'woman', skin: '#8f5a3c', hair: '#120c0a', eyes: '#7a4a20' }, { name: 'Urchin', a: '#7a35ff', b: '#3df0d0', sex: 'man', skin: '#d9a37c', hair: '#6b4526' }, { name: 'Lagoon', a: '#00c2c7', b: '#ff4fa0', sex: 'woman', skin: '#dba882', hair: '#5a2415', eyes: '#4c8a4a' }, { name: 'Coral', a: '#f0202c', b: '#ffffff', sex: 'man', skin: '#a56a45', hair: '#2b1c14' },
 ];
 /**
- * wait: share of their power rivals give up when far ahead. windup: seconds of warning before they kick the player.
+ * wait: share of their power rivals give up when far ahead. chase: most extra power when behind, reached `reach` metres back.
+ * aim: metres ahead of the player they try to ride. windup: seconds of warning before they kick the player.
  * dodge, counter: chance that they answer a kick that is not perfect. forgive: least force of a badly timed kick.
  */
 const DIFFICULTY = {
-  easy: { speed: 0.9, damage: 0.65, aggression: 0.55, wait: 0.2, windup: 0.6, dodge: 0, counter: 0, forgive: 1 },
-  normal: { speed: 1, damage: 1.15, aggression: 1.1, wait: 0.07, windup: 0.5, dodge: 0.3, counter: 0, forgive: 0 },
-  hard: { speed: 1.05, damage: 1.45, aggression: 1.6, wait: 0, windup: 0.38, dodge: 0.25, counter: 0.35, forgive: 0 },
+  easy: { speed: 0.9, damage: 0.65, aggression: 0.55, wait: 0.2, chase: 0.22, reach: 260, aim: 0, windup: 0.6, dodge: 0, counter: 0, forgive: 1 },
+  normal: { speed: 1, damage: 1.15, aggression: 1.1, wait: 0.07, chase: 0.5, reach: 110, aim: 0, windup: 0.5, dodge: 0.3, counter: 0, forgive: 0 },
+  hard: { speed: 1.06, damage: 1.45, aggression: 1.6, wait: 0, chase: 0.7, reach: 100, aim: 12, windup: 0.38, dodge: 0.25, counter: 0.35, forgive: 0 },
 };
 const STEP = 1 / 120;
 const RIDER_KEY = 'surf-rage-rider';
@@ -535,6 +536,7 @@ class Game {
       // Riding through someone else's rooster tail wets the lens.
       if (r !== p && r.speed > 12) { const lat = r.pos.clone().sub(p.pos), ahead = lat.dot(p.Z); if (ahead > 2 && ahead < 11 && Math.abs(lat.dot(p.X)) < 2) this.wet = Math.min(this.wet + dt * 1.6, 1); }
     }
+    this.spray.drift(p, dt);
     this.wet = Math.max(this.wet - dt * 0.42, 0);
     this.flash = Math.max(this.flash - dt * 1.4, 0);
     this.shake = damp(this.shake, 0, 5, dt);

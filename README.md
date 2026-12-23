@@ -33,9 +33,9 @@ A kick only counts if the boot reaches the other rider. Where it lands matters: 
 
 - **Perfect kick**: kick while level with a rival. The Kick sign turns gold. It hits almost twice as hard as an ordinary kick and cannot be dodged. A kick far from level does little and makes you wobble.
 - **Counter**: a rival about to kick you turns the sign red. Kick towards them before the boot lands: you take no hit, they lose their balance, and your kick lands with full force. Against friends there is no warning; whoever kicks back within the first moment of the other's kick wins.
-- **Drift**: hold a hard turn and the bike starts to slide and charge. Steer out while the bar is gold for the longest burst of speed. Hold on too long and you lose speed instead.
+- **Drift**: hold a hard turn and the bike starts to slide and charge. Sparks fly off the back: blue while it charges, gold when it is full, pink just before it is lost. Steer out while they are gold for the longest burst of speed. Hold on too long and you lose speed instead.
 
-Easy rivals wait for you, never dodge, and forgive bad timing. Normal rivals wait a little and sometimes dodge. Hard rivals never wait, and also counter. The values are in `src/skills.js` and at the top of `src/main.js`.
+Easy rivals wait for you, never dodge, and forgive bad timing. Normal rivals wait a little, chase when you pull away, and sometimes dodge. Hard rivals never wait, chase hardest, and also counter. The values are in `src/skills.js` and at the top of `src/main.js`.
 
 ## Earning boost
 

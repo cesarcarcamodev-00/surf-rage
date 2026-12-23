@@ -46,9 +46,6 @@ body[data-screen=loading] #loading,body[data-screen=error] #error{display:grid}
 .prompt kbd{font-size:20px;padding:9px 12px}
 .prompt.on{opacity:1}
 .prompt.level,.prompt.threat{transform:scale(1.25)}.prompt.level{color:var(--sun)}.prompt.threat{color:#fff;background:var(--pink);padding:8px 14px;border-radius:8px}
-#drift{position:absolute;left:50%;top:66%;width:170px;margin-left:-85px;text-align:center;opacity:0;transition:opacity .15s;--c:var(--aqua)}
-#drift.on{opacity:1}#drift.full{--c:var(--sun)}#drift.late{--c:var(--pink)}
-#drift small{font:italic 900 15px/1.5 var(--display)}#drift .bar i{background:var(--c)}#drift.full .bar{box-shadow:0 0 16px 3px var(--c)}
 #kickL{right:calc(50% + 150px)}#kickR{left:calc(50% + 150px)}
 #count{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;font:italic 900 clamp(110px,20vw,240px)/1 var(--display);color:var(--sun);-webkit-text-stroke:6px var(--ink);paint-order:stroke fill;opacity:0;padding-bottom:16vh}
 #count.pop{animation:pop .95s both cubic-bezier(.15,.9,.3,1)}
@@ -181,7 +178,7 @@ body.touch[data-screen] #touchKick.threat{font-size:15px!important;padding:0}
   .touch .stats{top:calc(var(--top) + 62px);left:18px;gap:14px}
   .touch #map{top:calc(var(--top) + 56px);right:12px;width:96px;height:96px}
   .touch #fps{top:var(--top)}.touch #ping{top:calc(var(--top) + 30px)}
-  .touch #calls{top:24%}.touch #drift{top:46%}
+  .touch #calls{top:24%}
   #touchSteer span{width:clamp(66px,22vw,96px);height:116px}
   body.touch[data-screen] #touchGo{width:116px;height:116px}
   body.touch[data-screen] #touchKick{left:auto;right:calc(var(--r) + 100px);bottom:calc(var(--b) + 128px);width:86px;height:86px;font-size:21px!important}

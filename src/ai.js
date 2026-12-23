@@ -9,6 +9,8 @@ export class Driver {
     this.racer = racer;
     this.lane = (seed - 3.5) * 2.2; this.want = this.lane; this.seed = seed;
     this.think = seed * 0.17; this.aggression = 0.35 + ((seed * 37) % 60) / 100;
+    // Some rivals chase harder than others, so the field strings out instead of arriving as one block.
+    this.hunger = 1 - ((seed * 3) % 8) * 0.07;
     this.skill = 0.955 + ((seed * 53) % 7) * 0.0075;
   }
 
@@ -25,8 +27,8 @@ export class Driver {
     input.throttle = Math.abs(err) > 1.1 ? 0.55 : 1;
     input.brake = 0;
     // Keeps the pack together without making it obvious.
-    const gap = r === player ? 0 : player.dist - r.dist;
-    r.power = this.skill * world.difficulty.speed * (1 + clamp(gap / 260, -world.difficulty.wait, 0.22));
+    const { speed, wait, chase, reach, aim } = world.difficulty, gap = r === player ? 0 : player.dist - r.dist;
+    r.power = this.skill * speed * (1 + clamp(((gap + (r === player ? 0 : aim)) / reach) * chase * this.hunger, -wait, chase * this.hunger));
     this.#attack(dt, player);
     input.boost = r.boost > 25 && Math.abs(err) < 0.2 && (gap > 25 || this.hunting) && Math.sin(world.time * 0.7 + this.seed * 2) > 0.2;
   }

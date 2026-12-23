@@ -1,4 +1,4 @@
-import { DRIFT, driftCharge, gradeKick } from './skills.js';
+import { gradeKick } from './skills.js';
 import { formatTime } from './Helpers/MathHelpers.js';
 import { ordinalEnding, t } from './i18n.js';
 
@@ -71,9 +71,6 @@ export class Hud {
     const touch = $('touchKick').classList;
     touch.toggle('ready', !!(left || right || from)); touch.toggle('level', can && !from && level(p.findTarget(game.racers, 0))); touch.toggle('threat', !!from);
     this.#set('touchKick', label(from)); this.#set('kickTextL', label(from === 1)); this.#set('kickTextR', label(from === -1));
-    const held = p.drift.held, charge = driftCharge(held), gauge = $('drift');
-    gauge.classList.toggle('on', charge > 0); gauge.classList.toggle('full', charge === 1); gauge.classList.toggle('late', held > DRIFT.lost - 0.3);
-    this.#bar('driftBar', charge * 100);
     $('touchBoost').classList.toggle('ready', p.boost > 8);
 
     this.tick = (this.tick || 0) + 1;
