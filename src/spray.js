@@ -4,7 +4,7 @@ import { createMistTexture } from './Helpers/TextureHelpers.js';
 import { HORIZON, lookUniforms, SUN_DIR } from './looks.js';
 
 const MAX = 36000;
-const AMOUNT = { low: 0.4, medium: 1, high: 2, ultra: 4 };
+const AMOUNT = { lowest: 0.2, low: 0.4, medium: 1, high: 2, ultra: 4 };
 
 /** Water spray. Each drop flies on a closed-form ballistic path evaluated on the GPU. */
 export class Spray {

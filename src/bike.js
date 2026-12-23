@@ -22,6 +22,8 @@ const HULL = [
 const DENSITY = [0.4, 0.7, 1, 1.8];
 // Parts too small to see on a distant bike; each one costs a draw call.
 const SMALL = new Set(['glass', 'lamps', 'nozzle', 'trim', 'shield']);
+// All that is left of a bike that is only an outline.
+const OUTLINE = new Set(['lower', 'deck']);
 // Never worth drawing in the mirror or the shadow map.
 const MINOR = new Set(['glass', 'lamps', 'nozzle', 'trim', 'shield', 'bar']);
 const shared = [];
@@ -127,7 +129,7 @@ export function createBike() {
   group.add(handle);
   return {
     group, handle,
-    setLevel(level) { const next = getGeometry(level); for (const [mesh, key] of parts) { mesh.geometry = next[key]; mesh.visible = level > 0 || !SMALL.has(key); } },
+    setLevel(level) { const next = getGeometry(Math.max(level, 0)); for (const [mesh, key] of parts) { mesh.geometry = next[key]; mesh.visible = level > 0 || (level < 0 ? OUTLINE.has(key) : !SMALL.has(key)); } },
     setDamp(v) { colors.uDamp.value = v; },
     setColors(a, b) { colors.uA.value.set(a); colors.uB.value.set(b); },
   };

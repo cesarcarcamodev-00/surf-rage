@@ -293,7 +293,8 @@ const LINKS = [
 const FLEX = new Set(['pelvis-chest', 'shL-pelvis', 'shR-pelvis', 'hipL-chest', 'hipR-chest', 'shL-hipR', 'shR-hipL', 'shL-hipL', 'shR-hipR', 'belly-shL', 'belly-shR', 'belly-hipL', 'belly-hipR', 'head-shL', 'head-shR']);
 
 // Sculpting grid relative to the standard model: distant, middle, standard, close-up.
-const GRID = [2.4, 1.6, 1.05, 0.75];
+// Level -1 is for riders so far away that only their outline shows.
+const GRID = { [-1]: 4, 0: 2.4, 1: 1.6, 2: 1.05, 3: 0.75 };
 
 function createBody(sex) {
   const man = sex === 'man', L = JOINTS[sex], hi = 0.0052;

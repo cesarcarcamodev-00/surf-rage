@@ -94,7 +94,7 @@ export class BoostCells {
     }
     // Straight ahead of the ramp, not along the course, which may already be turning.
     for (const r of ramps) for (const [d, lift] of SKY_CELLS) this.cells.push({ x: r.x + r.tx * d, z: r.z + r.tz * d, lift, y: 0, wait: 0, size: 1 });
-    const geometry = mergeGeometries([new THREE.OctahedronGeometry(0.42).scale(0.75, 1.35, 0.75).toNonIndexed(), new THREE.TorusGeometry(0.82, 0.085, 10, 36).toNonIndexed()]);
+    const geometry = mergeGeometries([new THREE.OctahedronGeometry(0.42).scale(0.75, 1.35, 0.75).toNonIndexed(), new THREE.TorusGeometry(0.82, 0.085, 6, 24).toNonIndexed()]);
     this.mesh = new THREE.InstancedMesh(geometry, new THREE.MeshStandardMaterial({ color: '#ffe23d', emissive: '#ffb300', emissiveIntensity: 1.5, roughness: 0.25 }), this.cells.length);
     this.mesh.frustumCulled = false;
     this.object = new THREE.Object3D();

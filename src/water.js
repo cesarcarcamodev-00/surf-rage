@@ -6,15 +6,17 @@ import { pickKeys } from './Helpers/ShaderHelpers.js';
 import { HORIZON, lookUniforms, SUN_DIR } from './looks.js';
 import { WAVES_GLSL, waveUniforms } from './waves.js';
 
-const SIM_SIZE = 128, SIM_RES = 512, RACERS = 8, SPLASHES = 6;
+const SIM_SIZE = 128, SIM_RES = { lowest: 256, low: 256, medium: 512, high: 512, ultra: 512 }, RACERS = 8, SPLASHES = 6;
 /** Mirror image size relative to the screen, and mesh density relative to the original grid. */
-const MIRROR = { off: 0, low: 0.25, medium: 0.42, high: 0.7, ultra: 1 }, GRID = { low: 0.7, medium: 1, high: 1.6, ultra: 2.4 };
+const MIRROR = { off: 0, low: 0.25, medium: 0.42, high: 0.7, ultra: 1 }, GRID = { lowest: 0.5, low: 0.7, medium: 1, high: 1.6, ultra: 2.4 };
 
 /** Interactive wave equation that follows the camera: wakes, splash rings, foam and hull shadows. */
 class RippleSim {
   constructor() {
-    const make = () => new THREE.WebGLRenderTarget(SIM_RES, SIM_RES, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping });
+    this.res = SIM_RES.medium;
+    const make = () => new THREE.WebGLRenderTarget(this.res, this.res, { type: THREE.HalfFloatType, depthBuffer: false, wrapS: THREE.ClampToEdgeWrapping, wrapT: THREE.ClampToEdgeWrapping });
     this.a = make(); this.b = make();
+    this.texel = { value: 1 / this.res };
     this.center = new THREE.Vector2();
     this.uniforms = {
       tPrev: { value: null }, uShift: { value: new THREE.Vector2() }, uCenter: { value: this.center },
@@ -22,20 +24,20 @@ class RippleSim {
       uHull: { value: Array.from({ length: RACERS }, () => new THREE.Vector4()) },
       uPush: { value: Array.from({ length: RACERS }, () => new THREE.Vector2()) },
       uSplash: { value: Array.from({ length: SPLASHES }, () => new THREE.Vector4()) },
-      uSun: { value: SUN_DIR },
+      uSun: { value: SUN_DIR }, uTexel: this.texel, uSpread: { value: 1 },
     };
     this.quad = new FullScreenQuad(new THREE.ShaderMaterial({
       uniforms: this.uniforms, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
       vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
       fragmentShader: /* glsl */`
-        varying vec2 vUv; uniform sampler2D tPrev; uniform vec2 uShift,uCenter; uniform vec3 uSun;
+        varying vec2 vUv; uniform sampler2D tPrev; uniform vec2 uShift,uCenter; uniform vec3 uSun; uniform float uTexel,uSpread;
         uniform vec4 uSeg[${RACERS}],uHull[${RACERS}],uSplash[${SPLASHES}]; uniform vec2 uPush[${RACERS}];
         void main(){
-          vec2 uv=vUv+uShift; float e=1./${SIM_RES}.;
+          vec2 uv=vUv+uShift; float e=uTexel;
           vec4 c=texture2D(tPrev,uv),n=texture2D(tPrev,uv+vec2(0,e)),s=texture2D(tPrev,uv-vec2(0,e)),r=texture2D(tPrev,uv+vec2(e,0)),l=texture2D(tPrev,uv-vec2(e,0));
           float inside=step(max(abs(uv.x-.5),abs(uv.y-.5)),.497);
-          float h=(c.r+(c.r-c.g)*.988+.16*(n.r+s.r+r.r+l.r-4.*c.r))*.996;
-          float foam=mix(c.b,(n.b+s.b+r.b+l.b)*.25,.14)*.988;
+          float h=(c.r+(c.r-c.g)*.988+.16*uSpread*(n.r+s.r+r.r+l.r-4.*c.r))*.996;
+          float foam=mix(c.b,(n.b+s.b+r.b+l.b)*.25,.14*uSpread)*.988;
           vec2 w=uCenter+(vUv-.5)*${SIM_SIZE}.; float shade=0.;
           for(int i=0;i<${RACERS};i++){
             vec4 g=uSeg[i]; vec2 ba=g.zw-g.xy,pa=w-g.xy; float d=length(pa-ba*clamp(dot(pa,ba)/max(dot(ba,ba),1e-4),0.,1.));
@@ -54,10 +56,17 @@ class RippleSim {
     this.queue = [];
   }
 
+  /** Fewer cells cost less. Waves and foam still spread at the same speed in metres. */
+  setRes(res) {
+    if (this.res === res) return;
+    this.res = res; this.texel.value = 1 / res; this.uniforms.uSpread.value = (res / SIM_RES.medium) ** 2;
+    this.a.setSize(res, res); this.b.setSize(res, res);
+  }
+
   splash(x, z, radius, strength) { if (this.queue.length < SPLASHES) this.queue.push([x, z, radius, strength]); }
 
   step(renderer, focus, racers) {
-    const texel = SIM_SIZE / SIM_RES, u = this.uniforms;
+    const texel = SIM_SIZE / this.res, u = this.uniforms;
     const nx = Math.round(focus.x / texel) * texel, nz = Math.round(focus.z / texel) * texel;
     u.uShift.value.set((nx - this.center.x) / SIM_SIZE, (nz - this.center.y) / SIM_SIZE);
     this.center.set(nx, nz);
@@ -97,7 +106,7 @@ void main(){
 const FRAG = /* glsl */`
 ${WAVES_GLSL}
 ${TERRAIN_GLSL}
-uniform vec2 uSimCenter; uniform sampler2D tSim,tDetail,tFoam,tReflect; uniform samplerCube tSky;
+uniform vec2 uSimCenter; uniform float uTexel; uniform sampler2D tSim,tDetail,tFoam,tReflect; uniform samplerCube tSky;
 uniform vec3 uSun,uHorizon,uDeep,uMid,uShallow,uThrough,uFoamCol,uAerated,uSparkle,uGlow,uGlowAmount; uniform float uFog;
 varying vec2 vGrid; varying vec3 vWorld; varying float vCrest; varying vec4 vRefl;
 vec2 det(vec2 uv){ return texture2D(tDetail,uv).rg*2.-1.; }
@@ -111,9 +120,9 @@ void main(){
         +det(vGrid*.21+uTime*vec2(.05,-.04))*.13*nearF+det(vGrid*vec2(.6,.52)-uTime*vec2(.09,.05))*.07*nearF*nearF;
   vec2 su=(vWorld.xz-uSimCenter)/${SIM_SIZE}.+.5; vec4 sim=vec4(0.);
   if(max(abs(su.x-.5),abs(su.y-.5))<.497){
-    float e=1./${SIM_RES}.; sim=texture2D(tSim,su);
+    float e=uTexel; sim=texture2D(tSim,su);
     vec2 g=vec2(texture2D(tSim,su+vec2(e,0)).r-texture2D(tSim,su-vec2(e,0)).r,texture2D(tSim,su+vec2(0,e)).r-texture2D(tSim,su-vec2(0,e)).r);
-    d-=clamp(g*2.,-1.1,1.1);
+    d-=clamp(g/(uTexel*2.*${SIM_SIZE}.),-1.1,1.1);
   }
   N=normalize(N+vec3(d.x,0.,d.y));
   float NV=max(dot(N,V),.02);
@@ -167,7 +176,7 @@ export class Water {
     this.mirror = new THREE.PerspectiveCamera();
     this.uniforms = {
       ...waveUniforms, ...terrain.uniforms,
-      uOrigin: { value: new THREE.Vector2() }, uSimCenter: { value: this.sim.center }, tSim: { value: null },
+      uOrigin: { value: new THREE.Vector2() }, uSimCenter: { value: this.sim.center }, uTexel: this.sim.texel, tSim: { value: null },
       uReflectMatrix: { value: new THREE.Matrix4() }, tReflect: { value: this.reflection.texture },
       tDetail: { value: createWaterDetailTexture() }, tFoam: { value: createFoamTexture() }, tSky: { value: sky.cube },
       uSun: { value: SUN_DIR }, uHorizon: { value: HORIZON }, uFog: { value: 0 },
@@ -207,6 +216,7 @@ export class Water {
     if (reflections === 'ultra') this.mirror.layers.enable(2); else this.mirror.layers.disable(2);
     if (this.detail !== detail) {
       this.detail = detail;
+      this.sim.setRes(SIM_RES[detail]);
       this.mesh.geometry = this.grids[detail] ||= this.#grid(GRID[detail]);
     }
   }
@@ -256,7 +266,7 @@ export class Water {
     renderer.clear();
     // Ripples blur the mirror, so the simplest riders look the same in it at a fraction of the cost.
     const levels = this.mirrorScale < MIRROR.high ? racers.map((r) => r.level) : [];
-    levels.forEach((_, i) => racers[i].setLevel(0));
+    levels.forEach((_, i) => racers[i].setLevel(Math.min(racers[i].level, 0)));
     renderer.render(this.scene, m);
     levels.forEach((level, i) => racers[i].setLevel(level));
     renderer.setRenderTarget(old);

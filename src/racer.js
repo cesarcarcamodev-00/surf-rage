@@ -297,6 +297,9 @@ export class Racer {
     this.rider.meshes.forEach(set);
   }
 
+  /** Skips the rider while out of view. The bike's own parts are skipped by the renderer. */
+  setShown(shown) { if (this.rider.shown !== shown) this.rider.visible = shown; }
+
   /** Swaps in simpler or finer models as the distance to the camera changes. */
   setLevel(level) {
     if (this.level === level) return;

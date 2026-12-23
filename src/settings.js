@@ -2,21 +2,22 @@ import { isTouchDevice } from './Helpers/DeviceHelpers.js';
 import { LOOKS } from './looks.js';
 import { loadJson, saveJson } from './Helpers/StorageHelpers.js';
 
-const KEY = 'surf-rage-settings';
+const KEY = 'surf-rage-settings', AUTO_KEY = 'surf-rage-auto';
 const TIERS = [['off', 'Off'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']];
+const DETAIL = [['lowest', 'Lowest'], ...TIERS.slice(1)];
 
 /** Graphics choices, weakest first. "medium" tiers are the look the game was designed around. */
 const GRAPHICS = {
   resolution: { label: 'Resolution', values: [[50, '50%'], [65, '65%'], [75, '75%'], [85, '85%'], [100, '100% (native)'], [125, '125%'], [150, '150%'], [200, '200%']] },
   antialiasing: { label: 'Antialiasing', values: [[0, 'Off'], [2, '2x'], [4, '4x'], [8, '8x']] },
   reflections: { label: 'Water reflections', values: TIERS },
-  water: { label: 'Wave detail', values: TIERS.slice(1) },
-  riders: { label: 'Bikes and riders', values: TIERS.slice(1) },
+  water: { label: 'Wave detail', values: DETAIL },
+  riders: { label: 'Bikes and riders', values: DETAIL },
   shadows: { label: 'Shadows', values: TIERS },
-  spray: { label: 'Spray', values: TIERS.slice(1) },
-  scenery: { label: 'Plants and rocks', values: TIERS.slice(1) },
+  spray: { label: 'Spray', values: DETAIL },
+  scenery: { label: 'Plants and rocks', values: DETAIL },
 };
-const TOGGLES = { bloom: 'Glow', droplets: 'Water on the lens', rush: 'Speed blur', shake: 'Camera shake', steady: 'Hold 60 fps', fps: 'FPS counter' };
+const TOGGLES = { bloom: 'Glow', droplets: 'Water on the lens', rush: 'Speed blur', shake: 'Camera shake', steady: 'Hold 60 fps', calm: 'Limit to 30 fps', fps: 'FPS counter' };
 /** Phone only. */
 const TOUCH = {
   steering: { label: 'Steering', values: [['tilt', 'Tilt the phone'], ['buttons', 'Left and right buttons']] },
@@ -27,6 +28,7 @@ const RANGES = { fov: ['Field of view', 55, 95, '°'], volume: ['Volume', 0, 100
 const level = (resolution, antialiasing, reflections, water, riders, shadows, spray, scenery, bloom = true) =>
   ({ resolution, antialiasing, reflections, water, riders, shadows, spray, scenery, bloom });
 const PRESETS = {
+  lowest: level(50, 0, 'off', 'lowest', 'lowest', 'off', 'lowest', 'lowest', false),
   low: level(65, 0, 'low', 'low', 'low', 'low', 'low', 'low'),
   medium: level(85, 2, 'medium', 'medium', 'medium', 'medium', 'medium', 'medium'),
   high: level(100, 4, 'medium', 'medium', 'high', 'medium', 'medium', 'medium'),
@@ -34,15 +36,18 @@ const PRESETS = {
   extreme: level(150, 8, 'ultra', 'ultra', 'ultra', 'ultra', 'ultra', 'ultra'),
 };
 /** Auto walks down this list until the game runs smoothly. */
-const AUTO = [PRESETS.high, PRESETS.medium, level(75, 2, 'low', 'medium', 'low', 'low', 'medium', 'medium'), PRESETS.low, level(50, 0, 'off', 'low', 'low', 'off', 'low', 'low', false)];
-const PRESET_NAMES = [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra'], ['extreme', 'Extreme']];
-const DEFAULTS = { preset: 'auto', look: 'sunset', ...PRESETS.medium, droplets: true, rush: true, shake: true, steady: true, fps: false, fov: 66, volume: 70, music: 65, steering: 'tilt', speed: 'hold', tilt: 24 };
+const AUTO = [PRESETS.high, PRESETS.medium, level(75, 2, 'low', 'medium', 'low', 'low', 'medium', 'medium'), PRESETS.low, level(50, 0, 'off', 'low', 'low', 'off', 'low', 'low', false), PRESETS.lowest];
+const PRESET_NAMES = [['auto', 'Auto'], ['lowest', 'Lowest'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra'], ['extreme', 'Extreme']];
+const DEFAULTS = { preset: 'auto', look: 'sunset', ...PRESETS.medium, droplets: true, rush: true, shake: true, steady: true, calm: false, fps: false, fov: 66, volume: 70, music: 65, steering: 'tilt', speed: 'hold', tilt: 24 };
 
 export class Settings {
   constructor(integrated, onChange) {
     this.onChange = onChange;
     // Phones begin near the bottom so the first race is not a slideshow.
     this.autoStart = isTouchDevice() ? 2 : integrated ? 1 : 0;
+    // Begin where Auto ended up last time, so only the first race has to find out.
+    const found = loadJson(AUTO_KEY).level;
+    if (Number.isInteger(found) && found > this.autoStart && found < AUTO.length) this.autoFound = found;
     this.values = { ...DEFAULTS };
     // Only accept values this version knows about.
     const saved = loadJson(KEY);
@@ -58,12 +63,12 @@ export class Settings {
 
   #fill() {
     const { preset } = this.values;
-    if (preset === 'auto') { this.autoLevel = this.autoStart; Object.assign(this.values, AUTO[this.autoLevel]); } else if (PRESETS[preset]) Object.assign(this.values, PRESETS[preset]);
+    if (preset === 'auto') { this.autoLevel = this.autoFound ?? this.autoStart; Object.assign(this.values, AUTO[this.autoLevel]); } else if (PRESETS[preset]) Object.assign(this.values, PRESETS[preset]);
   }
 
   #commit() { saveJson(KEY, this.values); this.#show(); this.onChange(this.values); }
 
-  setPreset(name) { this.values.preset = name; this.#fill(); this.#commit(); }
+  setPreset(name) { this.values.preset = name; this.autoFound = undefined; saveJson(AUTO_KEY, {}); this.#fill(); this.#commit(); }
 
   set(key, value) {
     this.values[key] = value;
@@ -82,6 +87,7 @@ export class Settings {
   stepDown() {
     if (this.values.preset !== 'auto' || this.autoLevel >= AUTO.length - 1) return false;
     Object.assign(this.values, AUTO[++this.autoLevel]);
+    this.autoFound = this.autoLevel; saveJson(AUTO_KEY, { level: this.autoLevel });
     this.#show(); this.onChange(this.values);
     return true;
   }

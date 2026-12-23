@@ -23,7 +23,7 @@ const TERRAIN_SIZE = 1400, TERRAIN_RES = 512;
 /** Scenery is split into square tiles so off-screen parts are skipped. */
 const TILES = 5;
 /** Planted at the densest setting; lower settings draw a share of each tile. */
-const DENSITY = { low: 0.15, medium: 1 / 3, high: 0.6, ultra: 1 }, MAX_DENSITY = 3;
+const DENSITY = { lowest: 0.09, low: 0.15, medium: 1 / 3, high: 0.6, ultra: 1 }, MAX_DENSITY = 3;
 
 export class Course {
   constructor() {
@@ -181,7 +181,9 @@ export class Terrain {
 }
 
 /** How close a tile must be for its detailed models, by scenery setting. */
-const TREE_RANGE = { low: 30, medium: 80, high: 170, ultra: 600 };
+const TREE_RANGE = { lowest: 0, low: 30, medium: 80, high: 170, ultra: 600 };
+/** How far ferns and stones, and everything else but palms, are drawn. Each tile skipped saves a draw call. */
+const SMALL_RANGE = { lowest: 90, low: 130, medium: 220, high: Infinity, ultra: Infinity }, PLANT_RANGE = { lowest: 240, low: 450, medium: Infinity, high: Infinity, ultra: Infinity };
 
 /** Scenery and floating objects placed around the course. */
 export class World {
@@ -218,7 +220,7 @@ export class World {
     for (const list of tiles.values()) this.#instanceTile(geometry, material, list, setup, options);
   }
 
-  #instanceTile(geometry, material, spots, setup, { mirrored = true, tall = false, far = null } = {}) {
+  #instanceTile(geometry, material, spots, setup, { mirrored = true, tall = false, small = false, far = null } = {}) {
     const mesh = new THREE.InstancedMesh(geometry, material, spots.length), o = new THREE.Object3D(), c = new THREE.Color();
     spots.forEach((p, i) => {
       o.position.copy(p); o.rotation.set(0, this.rnd() * 6.28, 0); o.scale.setScalar(1);
@@ -230,7 +232,7 @@ export class World {
     });
     // Layer 2 only reaches the water mirror at the top reflection setting.
     if (!mirrored) mesh.layers.set(2);
-    this.plants.push({ mesh, total: spots.length, tall, near: geometry, far, box: new THREE.Box3().setFromPoints(spots) });
+    this.plants.push({ mesh, total: spots.length, tall, small, near: geometry, far, box: new THREE.Box3().setFromPoints(spots) });
     this.scene.add(mesh);
   }
 
@@ -301,7 +303,7 @@ export class World {
     this.#instances(buildFern(false), this.leafMaterial, spots, (o, c) => {
       o.scale.setScalar(1 + rnd() * rnd() * 1.8); o.rotation.x = (rnd() - 0.5) * 0.3;
       c.setHSL(0.23 + rnd() * 0.07, 0.35, 0.5 + rnd() * 0.25);
-    }, { mirrored: false, far: buildFern(true) });
+    }, { mirrored: false, small: true, far: buildFern(true) });
     const stones = this.#spots(300 * MAX_DENSITY, -0.3, 2.6, 0.6).flatMap((p) => Array.from({ length: 2 + Math.floor(rnd() * 6) }, () => {
       const x = p.x + (rnd() - 0.5) * 5, z = p.z + (rnd() - 0.5) * 5;
       return new THREE.Vector3(x, terrain.heightAt(x, z), z);
@@ -309,14 +311,18 @@ export class World {
     this.#instances(buildRock(12, 3), this.rockMaterial, stones, (o, c) => {
       const s = 0.07 + rnd() * rnd() * 0.4; o.scale.set(s * (1 + rnd() * 0.5), s * 0.8, s); o.rotation.x = rnd();
       c.setHSL(0.07, 0.1, 0.7 + rnd() * 0.3);
-    }, { mirrored: false, far: buildRock(12, 1) });
+    }, { mirrored: false, small: true, far: buildRock(12, 1) });
   }
 
   #buoys() {
     const pts = [[0, -0.55], [0.62, -0.5], [0.78, -0.2], [0.74, 0.1], [0.6, 0.6], [0.42, 1.25], [0.25, 1.8], [0.12, 2.05], [0, 2.1]].map(([x, y]) => new THREE.Vector2(x, y));
-    const g = new THREE.LatheGeometry(new THREE.SplineCurve(pts).getPoints(26), 24), n = g.attributes.position, c = new Float32Array(n.count * 3);
-    for (let i = 0; i < n.count; i++) c.fill(n.getY(i) > 0.75 && n.getY(i) < 1.2 ? 3 : 1, i * 3, i * 3 + 3);
-    g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    const build = (rings, sides) => {
+      const g = new THREE.LatheGeometry(new THREE.SplineCurve(pts).getPoints(rings), sides), n = g.attributes.position, c = new Float32Array(n.count * 3);
+      for (let i = 0; i < n.count; i++) c.fill(n.getY(i) > 0.75 && n.getY(i) < 1.2 ? 3 : 1, i * 3, i * 3 + 3);
+      return g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    };
+    const g = build(26, 24);
+    this.buoyShapes = [build(13, 10), g];
     this.buoys = [];
     const per = 46, count = Math.floor(this.course.length / per);
     for (let i = 0; i < count; i++) for (const side of [-1, 1]) {
@@ -359,7 +365,7 @@ export class World {
     });
   }
 
-  setTreeRange(tier) { this.treeRange = TREE_RANGE[tier]; }
+  setTreeRange(tier) { this.treeRange = TREE_RANGE[tier]; this.smallRange = SMALL_RANGE[tier]; this.plantRange = PLANT_RANGE[tier]; this.buoyMesh.geometry = this.buoyShapes[tier === 'low' || tier === 'lowest' ? 0 : 1]; }
 
   setTreeDetail(level) { for (const p of this.plants) if (p.far) p.mesh.geometry = level ? p.near : p.far; }
 
@@ -455,7 +461,9 @@ export class World {
     // A few tiles per frame are enough; bikes take seconds to cross one.
     for (let i = 0; i < 6; i++) {
       const p = this.plants[(this.nextPlant = ((this.nextPlant || 0) + 1) % this.plants.length)];
-      if (p.far) p.mesh.geometry = p.box.distanceToPoint(focus) < this.treeRange ? p.near : p.far;
+      const away = p.box.distanceToPoint(focus);
+      if (p.far) p.mesh.geometry = away < this.treeRange ? p.near : p.far;
+      p.mesh.visible = p.tall || away < (p.small ? this.smallRange : this.plantRange);
     }
     const o = (this._o ||= new THREE.Object3D()), s = {};
     this.buoys.forEach((b, i) => {

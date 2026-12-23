@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Driver } from './ai.js';
 import { Sound } from './audio.js';
 import { BoostCells, BoostMeter } from './boost.js';
-import { measureRefresh } from './Helpers/DeviceHelpers.js';
+import { isTouchDevice, measureRefresh } from './Helpers/DeviceHelpers.js';
 import { clamp, damp, lerp } from './Helpers/MathHelpers.js';
 import { loadJson, saveJson } from './Helpers/StorageHelpers.js';
 import { Hud } from './hud.js';
@@ -31,7 +31,9 @@ const RIDER_KEY = 'surf-rage-rider';
 // Bikes nearer than this get shadows and mirror images.
 const DETAIL_RANGE = { off: 12, low: 12, medium: 28, high: 75, ultra: 120 };
 // Distance up to which each model level is used: [middle, standard, close-up].
-const MODEL_RANGE = { low: [8, 0, 0], medium: [16, 7, 0], high: [70, 14, 0], ultra: [400, 400, 40] };
+const MODEL_RANGE = { lowest: [6, 0, 0], low: [8, 0, 0], medium: [16, 7, 0], high: [70, 14, 0], ultra: [400, 400, 40] };
+// Beyond this a rider is only an outline.
+const OUTLINE_RANGE = { lowest: 18, low: 40, medium: 70, high: 150, ultra: Infinity };
 const MAX_PIXELS = 34e6;
 const V = THREE.Vector3;
 
@@ -39,7 +41,8 @@ class Game {
   /** refresh: milliseconds between screen refreshes. */
   constructor(refresh) {
     // 60 fps is the goal, or the screen's own rate when that is lower.
-    this.budget = clamp(refresh, 1000 / 60, 1000 / 48) * 1.06;
+    this.refresh = clamp(refresh, 1000 / 60, 1000 / 48); this.budget = this.refresh * 1.06;
+    this.view = new THREE.Frustum(); this.viewMatrix = new THREE.Matrix4(); this.around = new THREE.Sphere(new V(), 12);
     const canvas = document.getElementById('view');
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
     this.renderer.toneMapping = THREE.NoToneMapping;
@@ -87,6 +90,7 @@ class Game {
     this.#warmUp();
     this.last = performance.now();
     this.renderer.setAnimationLoop((now) => {
+      if (now - this.last < this.wait) return;
       const ms = now - this.last, real = clamp(ms / 1000, 0, 0.1);
       this.last = now;
       // Before drawing: changing the resolution wipes the canvas, which would show as a blink.
@@ -127,6 +131,10 @@ class Game {
     this.world.setScenery(v.scenery, v.shadows === 'ultra');
     this.spray.setAmount(v.spray);
     this.touch.sync();
+    this.sky.setStill(v.scenery === 'lowest' || v.scenery === 'low');
+    // Phones with a 120 Hz screen would work twice as hard, get hot and slow down. The limits sit just under a multiple of the screen's rate.
+    this.wait = v.calm ? 29 : isTouchDevice() ? 10 : 0;
+    this.budget = (v.calm ? 1000 / 30 : this.refresh) * 1.06;
     this.detailRange = Math.max(DETAIL_RANGE[v.shadows], DETAIL_RANGE[v.reflections]);
     this.post.composer.passes[1].enabled = v.bloom;
     this.sound.setLevels(v.volume / 100, v.music / 100);
@@ -183,14 +191,14 @@ class Game {
   #warmUp() {
     const hidden = [], v = this.settings.values;
     this.scene.traverse((o) => { if (o.isMesh) { hidden.push([o, o.frustumCulled, o.visible]); o.frustumCulled = false; o.visible = true; } });
-    for (const level of [0, 1, 2]) {
+    for (const level of [-1, 0, 1, 2]) {
       for (const r of this.racers) { r.setDetail(level === 0); r.setLevel(level); }
       this.world.setTreeDetail(level);
       this.water.setQuality(v.reflections, level ? v.water : 'low');
       this.render(1 / 60);
     }
     for (const [o, culled, visible] of hidden) { o.frustumCulled = culled; o.visible = visible; }
-    for (const r of this.racers) r.level = -1;
+    for (const r of this.racers) r.level = null;
   }
 
   #bindMenu() {
@@ -427,11 +435,15 @@ class Game {
       }
     }
     this.events.length = 0;
+    const tier = this.settings.values.riders, modest = tier === 'lowest' || tier === 'low';
+    this.view.setFromProjectionMatrix(this.viewMatrix.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
     for (const r of this.racers) {
       const d = r.view.distanceTo(cam);
-      // The player's own model is always at least standard. The slack stops a model on the edge from flickering.
-      let level = r === p ? 2 : 0;
-      MODEL_RANGE[this.settings.values.riders].forEach((limit, i) => { if (limit && d < limit + (r.level > i ? 1.5 : 0)) level = Math.max(level, i + 1); });
+      // Wide enough that shadows reaching into the picture stay.
+      this.around.center.copy(r.view); r.setShown(r === p || this.view.intersectsSphere(this.around));
+      // The player's own model is always at least standard, or one less on weak graphics. The slack stops a model on the edge from flickering.
+      let level = r === p ? (modest && this.state !== 'menu' ? 1 : 2) : d > OUTLINE_RANGE[tier] + (r.level === -1 ? -1.5 : 0) ? -1 : 0;
+      MODEL_RANGE[tier].forEach((limit, i) => { if (limit && d < limit + (r.level > i ? 1.5 : 0)) level = Math.max(level, i + 1); });
       r.setLevel(level);
       r.setDetail(d < this.detailRange + (r.near ? 3 : -3));
       if (r.slam > 0) {

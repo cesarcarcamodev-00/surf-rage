@@ -104,11 +104,13 @@ Each device simulates its own bike, so steering never waits for the network. The
 Open Settings from the menu or the pause screen. Choices are saved in the browser.
 
 - **Look**: Film sunset (low golden sun, the default), Film day (natural afternoon with haze) or Bright. In the film looks riders and bikes get wet from spray, landings and falls, and dry slowly.
-- **Auto** starts from what the graphics card looks capable of and steps down if frames are slow. It never steps up past High.
+- **Auto** starts from what the graphics card looks capable of and steps down if frames are slow. It never steps up past High. It remembers where it ended; press Auto again to start over.
+- **Lowest** is for phones that struggle: simpler models, fewer plants, a still sky and no shadows or reflections.
 - **Low, Medium, High** suit integrated graphics up to mid-range cards.
 - **Ultra, Extreme** are for dedicated cards: up to 8x antialiasing, 8K shadows with tree shadows, finer bike and rider models, full-size water mirror, four times the spray and three times the plants.
 - Resolution goes to 200%, which renders above native and scales down for a sharper picture. It is capped at about 34 megapixels.
 - **Hold 60 fps** (on by default) lowers resolution when a race runs under 60 fps, leaving a little room for splashes. If that does not help it undoes the change and tries again later. Turn it off to keep the exact resolution you chose.
+- **Limit to 30 fps** keeps a phone cooler and saves battery. A steady 30 looks smoother than an uneven 45.
 
 ## Changing the game
 

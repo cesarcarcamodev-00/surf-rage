@@ -3,12 +3,14 @@ import { NOISE_GLSL, pickKeys } from './Helpers/ShaderHelpers.js';
 import { HORIZON, lookUniforms, SUN_DIR } from './looks.js';
 
 const FRAG = /* glsl */`
-varying vec3 vDir; uniform vec3 uSun, uHorizon; uniform float uTime, uSunDisc, uCover;
+varying vec3 vDir; uniform vec3 uSun, uHorizon; uniform float uTime, uSunDisc, uCover, uStill; uniform samplerCube tStill;
 uniform vec3 uZenith, uGlow, uGlowAmount, uCloudLit, uCloudShade, uCloudEdge, uPuffLit, uPuffShade;
 ${NOISE_GLSL}
 float cloudDensity(vec2 p){ return smoothstep(.53,.80,fbmN(p)+.14*vnoise(p*.35)-.05+uCover); }
 void main(){
   vec3 d=normalize(vDir); float y=max(d.y,0.);
+  // Weak graphics: a picture of the sky instead of working out every cloud again.
+  if(uStill>.5){ gl_FragColor=vec4(textureCube(tStill,vec3(-d.x,d.yz)).rgb+vec3(1.,.9,.7)*smoothstep(.9994,.9998,dot(d,uSun))*12.,1.); return; }
   vec3 col=mix(uHorizon,uZenith,pow(1.-pow(1.-y,2.6),.85));
   float s=max(dot(d,uSun),0.);
   // Near the sun the haze itself lights up, most of all low over the water.
@@ -39,7 +41,7 @@ const SHADOWS = { low: [1024, 40], medium: [2048, 45], high: [4096, 70], ultra: 
 export class Sky {
   constructor(renderer, scene) {
     this.uniforms = {
-      uSun: { value: SUN_DIR }, uHorizon: { value: HORIZON }, uTime: { value: 0 }, uSunDisc: { value: 1 },
+      uSun: { value: SUN_DIR }, uHorizon: { value: HORIZON }, uTime: { value: 0 }, uSunDisc: { value: 1 }, uStill: { value: 0 }, tStill: { value: null },
       ...pickKeys(lookUniforms, 'uZenith uGlow uGlowAmount uCover uCloudLit uCloudShade uCloudEdge uPuffLit uPuffShade'),
     };
     const material = new THREE.ShaderMaterial({
@@ -61,6 +63,7 @@ export class Sky {
     const target = new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     this.cubeCamera = new THREE.CubeCamera(1, 9000, target);
     this.cube = target.texture;
+    this.still = false;
 
     scene.fog = new THREE.FogExp2(HORIZON, 0);
     scene.add(this.mesh);
@@ -82,14 +85,18 @@ export class Sky {
     scene.fog.color.copy(HORIZON); scene.fog.density = fog;
     this.sun.color.set(sunLight[0]); this.sun.intensity = sunLight[1];
     this.fill.color.set(fill[0]); this.fill.intensity = fill[1];
-    uniforms.uSunDisc.value = 0;
+    uniforms.uSunDisc.value = 0; uniforms.uStill.value = 0; uniforms.tStill.value = null;
     this.cubeCamera.update(renderer, this.bake);
     const pmrem = new THREE.PMREMGenerator(renderer), old = this.baked;
     this.baked = pmrem.fromScene(this.bake, 0, 1, 9000);
     scene.environment = this.baked.texture; scene.environmentIntensity = environment;
     old?.dispose(); pmrem.dispose();
     uniforms.uSunDisc.value = 1;
+    this.setStill(this.still);
   }
+
+  /** Shows the baked sky, whose clouds do not move, at a fraction of the cost. */
+  setStill(still) { this.still = still; this.uniforms.uStill.value = still ? 1 : 0; this.uniforms.tStill.value = this.cube; }
 
   setShadows(tier, maxSize) {
     const { shadow } = this.sun;
