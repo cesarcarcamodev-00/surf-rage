@@ -97,7 +97,7 @@ export class Hud {
 
   /** Nicknames to show above riders: a list of { racer, name }, empty in a solo race. */
   setTags(list) {
-    this.tags = list.map(({ racer, name }) => { const el = document.createElement('b'); el.textContent = name; el.style.borderColor = racer.color; return { racer, el }; });
+    this.tags = list.map(({ racer, name }) => { const el = document.createElement('b'); el.textContent = name; return { racer, el }; });
     $('tags').replaceChildren(...this.tags.map((tag) => tag.el));
   }
 
@@ -113,8 +113,8 @@ export class Hud {
     bar.classList.toggle('on', !!at);
     if (!at) return;
     bar.dataset.stage = driftStage(held);
-    bar.style.transform = `translate(${at[0].toFixed(1)}px,${(at[1] + 14).toFixed(1)}px) translateX(-50%)`;
-    bar.firstElementChild.style.transform = `scaleX(${driftCharge(held).toFixed(3)})`;
+    bar.style.transform = `translate(${at[0].toFixed(1)}px,${(at[1] + 12).toFixed(1)}px) translateX(-50%)`;
+    $('driftFill').style.strokeDashoffset = (1 - driftCharge(held)).toFixed(3);
   }
 
   #drawMap(game) {

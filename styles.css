@@ -114,11 +114,11 @@ body:is([data-screen=settings],[data-screen=menu]) #fps{left:auto;right:14px;tra
 
 /* Attached to the bikes: nicknames, and the drift bar under the player's own */
 #tags b,#drift{position:absolute;left:0;top:0;will-change:transform}
-#tags b{padding:2px 8px;border-radius:5px;border-bottom:3px solid;background:var(--glass);font-size:14px;line-height:1.3;white-space:nowrap}
-#drift{width:76px;height:7px;border-radius:4px;overflow:hidden;background:rgba(4,30,46,.55);box-shadow:0 0 0 1px rgba(255,255,255,.55);opacity:0;transition:opacity .12s}
-#drift.on{opacity:.95}
-#drift i{display:block;height:100%;transform-origin:left;background:#38b6ff}
-#drift[data-stage=full] i{background:var(--sun)}#drift[data-stage=late] i{background:var(--pink)}
+#tags b{font:italic 900 13px/1.2 var(--display);white-space:nowrap;opacity:.85;text-shadow:0 1px 3px rgba(0,24,40,.75)}
+#drift{width:72px;height:14px;fill:none;stroke:rgba(4,30,46,.4);stroke-width:3;stroke-linecap:round;opacity:0;transition:opacity .15s}
+#drift.on{opacity:.8}
+#driftFill{stroke:#5cc4ff;stroke-dasharray:1 2}
+#drift[data-stage=full] #driftFill{stroke:var(--sun)}#drift[data-stage=late] #driftFill{stroke:#ff5c93}
 
 /* Phone controls */
 #touch,.touch-only,.touch-help{display:none}
