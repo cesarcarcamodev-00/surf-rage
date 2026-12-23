@@ -41,13 +41,14 @@
 <div id="count"></div>
 
 <section id="menu">
+  <button type="button" id="language">Español</button>
   <h1>Surf <br>Rage</h1>
   <p>Eight water bikes, three laps, no rules. Kick your rivals into the sea and cross the line first.</p>
   <p class="touch-help"><span class="tilt-help">Tilt the phone to steer.</span> <span class="go-help">Hold Go to ride.</span> Kick hits the nearest rival. Hold Boost to spend what you earn, and slide onto Kick to do both.</p>
   <div class="field"><h2>Your colours</h2><div id="bikes"></div></div>
   <div class="pair"><div class="field"><h2>Your rider</h2><div id="riders" class="segments"><button type="button" data-sex="woman">Woman</button><button type="button" data-sex="man">Man</button></div></div>
   <div class="field"><h2>Rivals</h2><div id="levels" class="segments"><button type="button" data-level="easy" aria-pressed="false">Easy</button><button type="button" data-level="normal" aria-pressed="true">Normal</button><button type="button" data-level="hard" aria-pressed="false">Hard</button></div></div></div>
-  <div class="actions"><button type="button" id="start" class="go">Start race</button><button type="button" id="friends" class="plain">Race a friend</button><button type="button" id="openSettings" class="plain">Settings</button></div>
+  <div class="actions"><button type="button" id="start" class="go">Start race</button><button type="button" id="friends" class="plain">Race friends</button><button type="button" id="openSettings" class="plain">Settings</button></div>
   <dl>
     <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Ride</dd></div>
     <div><dt><kbd>Q</kbd><kbd>E</kbd></dt><dd>Kick left, right</dd></div>
@@ -61,6 +62,7 @@
 
 <section id="settings" aria-labelledby="settingsTitle">
   <h2 id="settingsTitle">Settings</h2>
+  <div><h3>Language</h3><div id="languages" class="segments"></div></div>
   <div class="touch-only"><h3>Phone controls</h3><div id="touchOptions"></div></div>
   <div><h3>Look</h3><div id="looks" class="segments"></div><p class="hint">The film looks have natural colours, haze and a little grain.</p></div>
   <div><h3>Quality</h3><div id="presets" class="segments"></div><p class="hint">Auto lowers quality until the race runs smoothly. Ultra and Extreme are for a dedicated graphics card.</p></div>
@@ -72,11 +74,13 @@
 <div id="fps"><b id="fpsNow">–</b> fps <span id="fpsMore"></span></div>
 
 <section id="lobby" class="panel" aria-labelledby="lobbyTitle">
-  <h2 id="lobbyTitle">Race a friend</h2>
+  <h2 id="lobbyTitle">Race friends</h2>
   <p id="lobbyText" aria-live="polite"></p>
+  <ul id="lobbyRiders"></ul>
+  <p id="lobbyInvite"></p>
   <ul id="lobbyLinks"></ul>
-  <div id="lobbyDelay"><h3>Added delay, for testing</h3><div id="delays" class="segments"><button type="button" data-delay="none">None</button><button type="button" data-delay="d50">50</button><button type="button" data-delay="d100">100</button><button type="button" data-delay="d150">150</button><button type="button" data-delay="rough">Rough</button></div><p class="hint">Milliseconds added to every reply, for both players. Rough adds sudden stalls, like a weak phone signal.</p></div>
-  <div class="actions"><button type="button" id="lobbyLeave" class="plain">Back to menu</button></div>
+  <div class="actions"><button type="button" id="lobbyReady" class="go" hidden>Ready</button><button type="button" id="lobbyLeave" class="plain">Back to menu</button></div>
+  <div id="lobbyDelay"><h3>Added delay, for testing</h3><div id="delays" class="segments"><button type="button" data-delay="none">None</button><button type="button" data-delay="d50">50</button><button type="button" data-delay="d100">100</button><button type="button" data-delay="d150">150</button><button type="button" data-delay="rough">Rough</button></div><p class="hint">Milliseconds added to every reply, for every rider. Rough adds sudden stalls, like a weak phone signal.</p></div>
 </section>
 <section id="finale" aria-live="polite">
   <b class="line">Finish</b>

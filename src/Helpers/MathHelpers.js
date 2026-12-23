@@ -49,8 +49,6 @@ export function formatTime(t) {
   return `${m}:${String(s).padStart(2, '0')}.${String(c).padStart(2, '0')}`;
 }
 
-export const ordinal = (n) => n + (['th', 'st', 'nd', 'rd'][n] || 'th');
-
 const _dir = new Vector3(), _pole = new Vector3();
 /**
  * Two-bone inverse kinematics. Writes the middle joint and the reachable end

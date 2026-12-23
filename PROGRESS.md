@@ -25,14 +25,15 @@ The project is on GitHub (`cesarcarcamodev-00/surf-rage`); every push to `main` 
 - Boulders and beach stones (`src/Helpers/RockHelpers.js`), layered cliffs (`ROCK_GLSL` in `src/Helpers/ShaderHelpers.js`) and sand with ripples, grains and a wet edge (`Terrain.createMesh` in `src/world.js`)
 - One looping song from the `music` folder per race, picked at random, with the built-in tune when it is empty (`src/songs.js`, list made by `npm run songs`)
 - Phone controls: Go, Kick, Boost, and tilt or button steering
-- Two-player prototype: lobby, shared clock, prediction of the other bike, kicks judged by the server, rematch, computer takeover when a player leaves, added delay for testing
+- Spanish: texts in `src/es.js`, chosen on the menu or in the settings
+- Races for two to four people (prototype): lobby with a Ready button, shared clock, prediction of the other bikes, kicks judged by the server, rematch, computer takeover when a player leaves, added delay for testing
 - Online hosting through a Cloudflare quick tunnel, and `npm run pack` for a folder that runs on any PC
 
 ## Not tested yet
 
 - A real Cloudflare link. The first try failed because the network blocked UDP. The tunnel now uses TCP, which has only been tested with a stand-in for Cloudflare.
 - Any real phone, solo or online: speed, tilt, touch, heat
-- Two separate devices racing each other. So far it has been two browsers on one PC.
+- More than two separate devices racing each other. Four players have only been tried as four game windows on one PC.
 
 ## Measured (two browsers on one PC)
 

@@ -17,6 +17,7 @@ import { setLook, wetTime } from './looks.js';
 import { Settings } from './settings.js';
 import { Sky } from './sky.js';
 import { Spray } from './spray.js';
+import { LANGUAGES, setLanguage, t } from './i18n.js';
 import { TouchControls } from './touch.js';
 import { Water } from './water.js';
 import { Ocean, waveUniforms } from './waves.js';
@@ -92,9 +93,9 @@ class Game {
     // If a setting is too much for the card, come back on Auto rather than crash again.
     canvas.addEventListener('webglcontextlost', () => { if (this.settings.values.preset !== 'auto') { this.settings.setPreset('auto'); location.reload(); } });
     addEventListener('resize', () => this.resize());
-    this.touch = this.controls.touch = new TouchControls(this.settings, () => this.controls.pressed.add('Space'), (text) => this.hud.say(text, 'info'));
+    this.touch = this.controls.touch = new TouchControls(this.settings, () => this.controls.pressed.add('Space'), (text) => this.hud.say(t(text), 'info'));
     this.#applySettings();
-    this.lobby = new Lobby(this);
+    this.lobby = new Lobby(this, PRESETS);
     this.#bindMenu();
     this.menu();
     this.simulate(0);
@@ -180,6 +181,7 @@ class Game {
     this.detailRange = Math.max(DETAIL_RANGE[v.shadows], DETAIL_RANGE[v.reflections]);
     this.post.composer.passes[1].enabled = v.bloom;
     this.sound.setLevels(v.volume / 100, v.music / 100);
+    if (v.language !== this.language) { this.language = v.language; setLanguage(v.language); this.hud.refresh(); document.getElementById('language').textContent = LANGUAGES[v.language === 'en' ? 'es' : 'en']; }
     document.body.classList.toggle('show-fps', v.fps);
     // Resizing reallocates every buffer, so leave it alone while a slider is dragged.
     const size = [v.preset === 'auto', v.resolution, v.antialiasing, v.reflections].join();
@@ -259,6 +261,7 @@ class Game {
     $('start').onclick = () => this.startRace();
     $('finaleAgain').onclick = $('again').onclick = () => { if (this.net) this.lobby.again(); else this.startRace(); };
     $('friends').onclick = () => { this.sound.start(); this.touch.start(); this.lobby.open({ bike: this.selected, sex: this.sex }); };
+    $('language').onclick = () => this.settings.set('language', this.language === 'en' ? 'es' : 'en');
     $('showResults').onclick = () => this.hud.screen('results');
     $('finaleMenu').onclick = $('toMenu').onclick = $('quit').onclick = () => this.menu();
     $('openSettings').onclick = $('pauseSettings').onclick = () => this.openSettings(true);
@@ -272,7 +275,7 @@ class Game {
     addEventListener('blur', stop);
   }
 
-  /** Link to the race server while playing with a friend, otherwise null. */
+  /** Link to the race server while playing with friends, otherwise null. */
   get net() { return this.lobby?.link || null; }
 
   #paint() { this.everyone.forEach((r, i) => { const p = PRESETS[(this.selected + i) % PRESETS.length]; r.setPreset(i ? p : { ...p, sex: this.sex }, i === 0); }); }
@@ -308,7 +311,7 @@ class Game {
     this.lobby.leave();
     this.recent = [...this.recent, track].slice(-2);
     if (!this.stages[track]) {
-      document.getElementById('loading').textContent = `Next stop: ${TRACKS[track].name}…`;
+      document.getElementById('loading').textContent = t('Next stop: {0}…', t(TRACKS[track].name));
       this.hud.screen('loading');
       await pause(80);
     }
@@ -324,14 +327,11 @@ class Game {
     net.endRace(); net.racing = true;
     this.time = this.viewTime = net.worldTime; this.accum = 0;
     this.#field(this.everyone.slice(0, riders.length));
-    // Two riders with the same colours would be impossible to tell apart.
-    const taken = [];
-    for (const r of riders) { while (taken.includes(r.bike)) r.bike = (r.bike + 1) % PRESETS.length; taken.push(r.bike); }
     [mine, ...others].forEach((r, i) => {
       const racer = this.racers[i];
       racer.setPreset({ ...PRESETS[r.bike], sex: r.sex }, i === 0);
       racer.slot = 3 + r.slot; racer.puppet = null;
-      racer.reset(-9, r.slot ? -2.6 : 2.6);
+      racer.reset(-9, ((riders.length - 1) / 2 - r.slot) * 5.2);
       if (i) net.addPuppet(racer, r.id);
     });
     this.#ready();
@@ -341,7 +341,7 @@ class Game {
   #countDown() {
     this.state = 'countdown'; this.timer = 4.2; this.count = 4; this.paused = false;
     this.sound.songs.newRace();
-    this.hud.screen('race'); this.hud.count(''); this.hud.say(TRACKS[this.track].name, 'info');
+    this.hud.screen('race'); this.hud.count(''); this.hud.say(t(TRACKS[this.track].name), 'info');
     this.camYaw = Math.atan2(this.player.Z.x, this.player.Z.z);
     document.activeElement?.blur();
   }
@@ -360,7 +360,7 @@ class Game {
     if (this.controls.hit('KeyF')) this.settings.set('fps', !this.settings.values.fps);
     if (this.controls.hit('KeyM')) this.sound.setMuted(!this.sound.muted);
     if (this.controls.hit('KeyN')) this.sound.musicOn = !this.sound.musicOn;
-    if (this.controls.hit('KeyV')) this.hud.say(this.settings.nextLook(), 'info');
+    if (this.controls.hit('KeyV')) this.hud.say(t(this.settings.nextLook()), 'info');
     if (this.controls.hit('KeyC')) this.camMode = (this.camMode + 1) % 3;
     if (this.state === 'menu' && document.body.dataset.screen === 'menu' && this.controls.hit('Enter')) this.startRace();
     if (this.paused) this.controls.pressed.clear(); else this.simulate(real);
@@ -428,7 +428,7 @@ class Game {
       const n = Math.ceil(this.timer);
       if (n < this.count) {
         this.count = n;
-        if (n > 0) { this.hud.count(String(n)); this.sound.beep(false); } else { this.hud.count('GO!'); this.sound.beep(true); this.state = 'race'; this.racing = true; }
+        if (n > 0) { this.hud.count(String(n)); this.sound.beep(false); } else { this.hud.count(t('GO!')); this.sound.beep(true); this.state = 'race'; this.racing = true; }
       }
       // Hold the grid against the swell.
       for (const r of this.racers) { r.vel.x *= 0.9; r.vel.z *= 0.9; }
@@ -446,13 +446,13 @@ class Game {
         if (lap > this.laps && !r.finished && !r.puppet) {
           r.finished = this.raceTime; this.addFinisher(r);
           if (r.isPlayer) { this.net?.finished(r.finished); this.#finish(); }
-        } else if (r.isPlayer && lap <= this.laps) this.hud.say(lap === this.laps ? 'Final lap' : `Lap ${lap}`, 'info');
+        } else if (r.isPlayer && lap <= this.laps) this.hud.say(lap === this.laps ? t('Final lap') : t('Lap {0}', lap), 'info');
       }
     }
     const live = this.racers.filter((r) => !r.finished).sort((a, b) => b.dist - a.dist);
     const before = this.order.indexOf(this.player);
     this.order = [...this.finishers, ...live];
-    if (this.state === 'race' && this.raceTime > 6 && before > 0 && this.order[0] === this.player) this.hud.say('You take the lead', 'info');
+    if (this.state === 'race' && this.raceTime > 6 && before > 0 && this.order[0] === this.player) this.hud.say(t('You take the lead'), 'info');
     if (this.state === 'finished') { this.resultClock = (this.resultClock || 0) + 1; if (this.resultClock % 30 === 0) this.hud.results(this); }
   }
 
@@ -488,17 +488,17 @@ class Game {
         if (e.seen) continue;
         this.spray.burst(e.at, 0.2 + e.force * 0.3, e.target.vel);
         if (near > 0) this.sound.hit(near);
-        if (e.racer === p) { this.shake = Math.max(this.shake, 0.2 + e.force * 0.3); navigator.vibrate?.(35); if (e.grade === 'perfect') this.hud.say('Perfect', 'hit'); }
+        if (e.racer === p) { this.shake = Math.max(this.shake, 0.2 + e.force * 0.3); navigator.vibrate?.(35); if (e.grade === 'perfect') this.hud.say(t('Perfect'), 'hit'); }
         if (e.target === p) { this.shake = Math.max(this.shake, 0.6); this.flash = 0.22; navigator.vibrate?.(90); }
       } else if (e.type === 'ko') {
-        if (e.racer === p) { this.slowTo = 0.4; this.hud.say(`${e.target.name} is in the water`, 'ko'); this.sound.ko(); } else if (e.target === p) { this.slowTo = 0.45; this.hud.say(e.racer ? `${e.racer.name} got you. Get even for extra boost` : 'Wipeout', 'bad'); }
+        if (e.racer === p) { this.slowTo = 0.4; this.hud.say(t('{0} is in the water', e.target.name), 'ko'); this.sound.ko(); } else if (e.target === p) { this.slowTo = 0.45; this.hud.say(e.racer ? t('{0} got you. Get even for extra boost', e.racer.name) : t('Wipeout'), 'bad'); }
       } else if (e.type === 'counter') {
         if (near > 0) this.sound.hit(near);
-        if (e.racer === p) { this.slowTo = 0.55; this.shake = Math.max(this.shake, 0.3); this.hud.say('Countered!', 'ko'); navigator.vibrate?.(35); }
-        if (e.target === p) { this.shake = Math.max(this.shake, 0.5); this.hud.say(`${e.racer.name} countered you`, 'bad'); navigator.vibrate?.(90); }
-      } else if (e.type === 'dodged') this.hud.say(`${e.racer.name} dodged. Kick when level`, 'bad');
+        if (e.racer === p) { this.slowTo = 0.55; this.shake = Math.max(this.shake, 0.3); this.hud.say(t('Countered!'), 'ko'); navigator.vibrate?.(35); }
+        if (e.target === p) { this.shake = Math.max(this.shake, 0.5); this.hud.say(t('{0} countered you', e.racer.name), 'bad'); navigator.vibrate?.(90); }
+      } else if (e.type === 'dodged') this.hud.say(t('{0} dodged. Kick when level', e.racer.name), 'bad');
       else if (e.type === 'drift') this.sound.release(e.full);
-      else if (e.type === 'spill') this.hud.say('Held too long', 'bad');
+      else if (e.type === 'spill') this.hud.say(t('Held too long'), 'bad');
       else if (e.type === 'bodySplash') {
         this.spray.burst(e.at, e.power, e.racer.vel); this.water.sim.splash(e.at.x, e.at.z, 1, 0.5);
         if (near > 0) this.sound.splash(e.power * near);
@@ -600,6 +600,7 @@ class Game {
   }
 }
 
+setLanguage(loadJson('surf-rage-settings').language || 'en');
 // Let the loading message paint before the heavy setup starts.
 measureRefresh().then((refresh) => {
   try { window.game = new Game(refresh); } catch (e) {

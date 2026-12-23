@@ -1,6 +1,9 @@
 /** Numbers shared by the game and the race server. */
 export const PORT = 5180;
-export const PLAYERS = 2;
+/** Most people in one race. Two are enough to start. */
+export const PLAYERS = 4;
+/** Seconds the others get once two riders are ready. */
+export const READY_WAIT = 20;
 export const LAPS = 3;
 /** World clock at the moment the race starts, in seconds. Waves are a function of this clock. */
 export const START_TIME = 40;

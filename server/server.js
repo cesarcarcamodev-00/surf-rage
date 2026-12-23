@@ -66,7 +66,7 @@ server.on('upgrade', (request, socket) => {
 });
 
 const showLocal = () => {
-  console.log('Surf Rage race server. Open one of these on both devices, on the same Wi-Fi:');
+  console.log('Surf Rage race server. Open one of these on every device, on the same Wi-Fi:');
   for (const a of [`http://localhost:${port}  (this computer)`, ...addresses]) console.log(`  ${a}`);
   console.log(stopHint);
 };
@@ -76,7 +76,7 @@ const goOnline = () => {
   openTunnel(port, {
     onLink: (link) => {
       addresses = [link];
-      console.log(`\nReady. Send this link to your friend, and open it yourself:\n\n  ${link}\n\nAnyone with the link can join. It stops working when you ${keys ? 'restart or ' : ''}close this window.\n${stopHint}\n`);
+      console.log(`\nReady. Send this link to your friends (up to 3), and open it yourself:\n\n  ${link}\n\nAnyone with the link can join. It stops working when you ${keys ? 'restart or ' : ''}close this window.\n${stopHint}\n`);
     },
     onFail: (reason, details) => {
       if (reason === 'missing') console.error('\ncloudflared is not installed on this computer. Install it with:\n\n  winget install --id Cloudflare.cloudflared\n\nThen close this window and start again. On Mac: brew install cloudflared');

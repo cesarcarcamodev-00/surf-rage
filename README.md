@@ -21,7 +21,7 @@ Gamepads work too: triggers for throttle and brake, bumpers to kick, A to boost.
 
 ## Tracks
 
-**Island Bay** winds between green islands. **Canal City** follows the canals of a big city, under its bridges. Each race picks one at random, never the same one three times running; online the server picks it for both players. A lap takes about a minute.
+**Island Bay** winds between green islands. **Canal City** follows the canals of a big city, under its bridges. Each race picks one at random, never the same one three times running; online the server picks it for everyone. A lap takes about a minute.
 
 ## Riders and fights
 
@@ -32,7 +32,7 @@ A kick only counts if the boot reaches the other rider. Where it lands matters: 
 ### Timing
 
 - **Perfect kick**: kick while level with a rival. The Kick sign turns gold. It hits almost twice as hard as an ordinary kick and cannot be dodged. A kick far from level does little and makes you wobble.
-- **Counter**: a rival about to kick you turns the sign red. Kick towards them before the boot lands: you take no hit, they lose their balance, and your kick lands with full force. Against a friend there is no warning; whoever kicks back within the first moment of the other's kick wins.
+- **Counter**: a rival about to kick you turns the sign red. Kick towards them before the boot lands: you take no hit, they lose their balance, and your kick lands with full force. Against friends there is no warning; whoever kicks back within the first moment of the other's kick wins.
 - **Drift**: hold a hard turn and the bike starts to slide and charge. Steer out while the bar is gold for the longest burst of speed. Hold on too long and you lose speed instead.
 
 Easy rivals wait for you, never dodge, and forgive bad timing. Normal rivals wait a little and sometimes dodge. Hard rivals never wait, and also counter. The values are in `src/skills.js` and at the top of `src/main.js`.
@@ -61,7 +61,7 @@ Different moves within five seconds build a combo worth up to double. The values
 
 On GitHub Pages step 2 is not needed: push the songs, or upload them into `music` on the GitHub website, and the list is refreshed when the site is published.
 
-Each race gets one song, picked at random and looped until you leave the race. Every song gets its turn before any comes back. Loops of 2, 4, 8, 16, 32 or 64 bars (in 4/4, at a whole BPM from 60 to 200) repeat exactly on the beat. Loops have no gap, except when `index.html` is opened from disk. With an empty folder the built-in tune plays. Sound effects stay above the kick drum and bass, and dip a little on each kick; `BASS_ROOM` and `DUCK` in `src/audio.js` set how much. At the finish the song goes muffled in slow motion and bursts back on its next bar, just as your place appears. Against a friend the race stays at normal speed, because both share one clock.
+Each race gets one song, picked at random and looped until you leave the race. Every song gets its turn before any comes back. Loops of 2, 4, 8, 16, 32 or 64 bars (in 4/4, at a whole BPM from 60 to 200) repeat exactly on the beat. Loops have no gap, except when `index.html` is opened from disk. With an empty folder the built-in tune plays. Sound effects stay above the kick drum and bass, and dip a little on each kick; `BASS_ROOM` and `DUCK` in `src/audio.js` set how much. At the finish the song goes muffled in slow motion and bursts back on its next bar, just as your place appears. Against friends the race stays at normal speed, because all share one clock.
 `npm run build` and `npm start` also refresh the list. The race server reads the folder itself, so there step 2 is not needed.
 On a public site anyone can download the songs, so use music you are allowed to share. GitHub refuses files over 100 MB, or over 25 MB when uploaded on its website.
 
@@ -71,7 +71,7 @@ On a public site anyone can download the songs, so use music you are allowed to 
 2. In the repository, open Settings, then Pages, and set Source to **GitHub Actions**. This is needed once.
 3. Push. `.github/workflows/pages.yml` builds the game, lists the songs and publishes. The Actions tab shows progress and the address.
 
-If the first push came before step 2, open the Actions tab and run **Publish game** again. Racing a friend does not work from there, because it needs the race server.
+If the first push came before step 2, open the Actions tab and run **Publish game** again. Racing friends does not work from there, because it needs the race server.
 
 ## Playing on a phone
 
@@ -85,21 +85,23 @@ Host the folder on an https address (GitHub Pages works) and open it in the phon
 Browsers only allow tilt on https pages. Elsewhere the steering buttons appear by themselves.
 On an iPhone, use Share, then Add to Home Screen, to play without the browser bars.
 
-## Racing a friend (prototype)
+## Racing friends (prototype)
 
-Two players, on the same Wi-Fi or over the internet.
+Two to four players, on the same Wi-Fi or over the internet.
+
+Each rider presses **Ready**. The race starts as soon as everyone is ready, or 20 seconds after two are and nobody is still racing. Whoever joins during a race waits in the lobby for the next one.
 
 ### Same Wi-Fi
 
 1. Run `npm run friends` on the computer. If Windows asks, allow Node.js on private networks.
-2. Open the address it prints on both devices, and press **Race a friend** on each.
-3. The race starts by itself once both are in. **Race again** needs both players too.
+2. Open the address it prints on every device, and press **Race friends** on each.
+3. Press **Ready** when everyone is in.
 
 ### Over the internet, from any PC
 
 1. Run `npm run pack`, then copy the folder `release/surf-rage-server` to the PC that will host.
 2. On that PC, install Node.js and cloudflared once. The commands are in the folder's `READ ME.txt`.
-3. Double-click `Start online.cmd` and share the link it shows. Both players open that link. In that window, **R** restarts the server with a new link and **Q** stops it.
+3. Double-click `Start online.cmd` and share the link it shows. Every player opens that link. In that window, **R** restarts the server with a new link and **Q** stops it.
 
 This uses a free Cloudflare quick tunnel, meant for testing: anyone with the link can join, and the link changes on every start. The page is https, so phones can tilt to steer. After changing the game, pack and copy again. To host from this folder instead, use `npm run online`.
 
@@ -109,12 +111,13 @@ If the link does not appear, the window says why. The tunnel uses TCP port 7844,
 
 The lobby can add delay (50, 100, 150 ms, or Rough with sudden stalls) to feel what an internet race would be like. The race shows the measured ping. Over Wi-Fi the page is not https, so phones steer with the buttons instead of tilting.
 
-Each device simulates its own bike, so steering never waits for the network. The other bike is predicted. The server decides whether a kick landed and what it cost. The race does not pause for anyone, and if a player leaves, the computer rides on for them.
+Each device simulates its own bike, so steering never waits for the network. The other bikes are predicted. The server decides whether a kick landed and what it cost. The race does not pause for anyone, and if a player leaves, the computer rides on for them.
 
 ## Settings
 
 Open Settings from the menu or the pause screen. Choices are saved in the browser.
 
+- **Language**: English or Spanish, here or with the button on the menu.
 - **Look**: Film sunset (low golden sun, the default), Film day (natural afternoon with haze) or Bright. In the film looks riders and bikes get wet from spray, landings and falls, and dry slowly.
 - **Auto** starts from what the graphics card looks capable of and steps down if frames are slow. It never steps up past High. It remembers where it ended; press Auto again to start over.
 - **Lowest** is for phones that struggle: simpler models, fewer plants, a still sky and no shadows or reflections.
@@ -143,7 +146,8 @@ What is done, what is untested and what comes next is in `PROGRESS.md`.
 - `src/city.js`: houses, bridges, streets and canals of the city track
 - `src/touch.js`: phone controls
 - `src/songs.js`: picks a song of the `music` folder for each race and loops it; `server/songs.js` makes the list
-- `src/net/`: racing a friend: lobby, server link, prediction of the other bike, shared rules
+- `src/es.js`: Spanish texts; `src/i18n.js` applies them. Text missing there stays in English
+- `src/net/`: racing friends: lobby, server link, prediction of the other bikes, shared rules
 - `server/`: race server: serves the game, runs the shared clock, judges kicks
 - `src/ai.js`: rivals; difficulty values are in `src/main.js`
 - `src/settings.js`: graphics options and presets

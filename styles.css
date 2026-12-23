@@ -35,7 +35,7 @@ body[data-screen=loading] #loading,body[data-screen=error] #error{display:grid}
 #balance{background:#fff}
 .danger #balance{background:var(--pink)}
 .danger small{color:#ffb3cd}
-#calls{position:absolute;left:0;right:0;top:15%;display:grid;justify-items:center;gap:4px}
+#calls{position:absolute;left:0;right:0;padding:0 16px;text-align:center;top:15%;display:grid;justify-items:center;gap:4px}
 .call{font:italic 900 clamp(20px,2.6vw,34px)/1.15 var(--display);animation:call 1.9s both cubic-bezier(.2,.9,.3,1)}
 .call.ko{color:var(--sun);font-size:clamp(26px,4vw,54px)}
 .call.bad{color:#ff8fb5;font-size:clamp(24px,3.4vw,46px)}
@@ -247,3 +247,18 @@ body[data-screen=finished] #finale{display:flex}
 #ping{display:none;position:fixed;left:28px;bottom:14px;font-size:14px;pointer-events:none;text-shadow:0 1px 4px rgba(0,30,50,.8);font-variant-numeric:tabular-nums}
 .online:is([data-screen=race],[data-screen=pause]) #ping{display:block}
 .touch #ping{left:50%;bottom:auto;top:32px;transform:translateX(-50%)}
+
+/* Language, and who is in the lobby */
+#language{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));padding:10px 16px;border-radius:8px;background:rgba(4,30,46,.6);font-weight:600}
+@media (orientation:portrait){#language{bottom:auto;top:max(10px,env(safe-area-inset-top))}.show-fps[data-screen=menu] #language{top:calc(max(10px,env(safe-area-inset-top)) + 44px)}}
+:lang(es) .row{grid-template-columns:78px 1fr}.touch:lang(es) .row{grid-template-columns:68px 1fr}
+#lobbyRiders{list-style:none;padding:0;margin:14px 0}
+#lobbyRiders li{display:grid;grid-template-columns:14px 1fr auto;gap:12px;align-items:center;padding:8px 12px;border-radius:7px}
+#lobbyRiders li.ready{background:rgba(255,255,255,.12)}#lobbyRiders li.ready span{color:var(--sun);font-weight:700}
+#lobbyRiders i{width:13px;height:13px;border-radius:50%;border:2px solid #fff}
+[hidden]{display:none!important}
+#lobbyDelay{margin-top:18px}
+@media (orientation:portrait){.touch:lang(es) .row{grid-template-columns:1fr;gap:1px}}
+:lang(es) #touchKick{padding:0}
+@media (orientation:portrait){body.touch[data-screen]:lang(es) #touchKick{font-size:16px!important}}
+body:not(.touch):lang(es) #menu .segments button{padding-left:13px;padding-right:13px}

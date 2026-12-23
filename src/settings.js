@@ -1,4 +1,5 @@
 import { isTouchDevice } from './Helpers/DeviceHelpers.js';
+import { LANGUAGES } from './i18n.js';
 import { LOOKS } from './looks.js';
 import { loadJson, saveJson } from './Helpers/StorageHelpers.js';
 
@@ -39,7 +40,7 @@ const PRESETS = {
 /** Auto walks down this list until the game runs smoothly. */
 const AUTO = [PRESETS.high, PRESETS.medium, level(75, 2, 'low', 'medium', 'low', 'low', 'medium', 'medium'), PRESETS.low, level(50, 0, 'off', 'low', 'low', 'off', 'low', 'low', false), PRESETS.lowest];
 const PRESET_NAMES = [['auto', 'Auto'], ['lowest', 'Lowest'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra'], ['extreme', 'Extreme']];
-const DEFAULTS = { preset: 'auto', look: 'sunset', ...PRESETS.medium, droplets: true, rush: true, shake: true, steady: true, limit: 0, fps: false, fov: 66, volume: 70, music: 65, steering: 'buttons', speed: 'hold', tilt: 24 };
+const DEFAULTS = { preset: 'auto', look: 'sunset', language: 'en', ...PRESETS.medium, droplets: true, rush: true, shake: true, steady: true, limit: 0, fps: false, fov: 66, volume: 70, music: 65, steering: 'buttons', speed: 'hold', tilt: 24 };
 
 export class Settings {
   constructor(integrated, onChange) {
@@ -60,6 +61,7 @@ export class Settings {
     for (const [k, { values }] of Object.entries({ ...GRAPHICS, ...DISPLAY, ...TOUCH })) if (values.some(([v]) => v === saved[k])) this.values[k] = saved[k];
     for (const k of Object.keys(TOGGLES)) if (typeof saved[k] === 'boolean') this.values[k] = saved[k];
     for (const [k, [, min, max]] of Object.entries(RANGES)) if (saved[k] >= min && saved[k] <= max) this.values[k] = saved[k];
+    if (Object.hasOwn(LANGUAGES, saved.language)) this.values.language = saved.language;
     if (Object.hasOwn(LOOKS, saved.look)) this.values.look = saved.look;
     this.values.preset = saved.preset === 'custom' || PRESET_NAMES.some(([v]) => v === saved.preset) ? saved.preset : 'auto';
     this.#fill();
@@ -107,6 +109,9 @@ export class Settings {
     const looks = document.getElementById('looks');
     for (const [name, [label]] of Object.entries(LOOKS)) looks.append(el('button', { type: 'button', textContent: label, name, onclick: () => this.set('look', name) }));
     this.lookButtons = [...looks.children];
+    const languages = document.getElementById('languages');
+    for (const [name, label] of Object.entries(LANGUAGES)) languages.append(el('button', { type: 'button', textContent: label, lang: name, name, onclick: () => this.set('language', name) }));
+    this.languageButtons = [...languages.children];
     for (const [k, { label, values }] of Object.entries({ ...GRAPHICS, ...DISPLAY, ...TOUCH })) {
       const select = el('select', { onchange: () => this.set(k, values[select.selectedIndex][0]) }, ...values.map(([, text]) => el('option', { textContent: text })));
       this.inputs[k] = () => { select.selectedIndex = values.findIndex(([v]) => v === this.values[k]); };
@@ -128,6 +133,7 @@ export class Settings {
 
   #show() {
     for (const sync of Object.values(this.inputs)) sync();
+    for (const b of this.languageButtons) b.ariaPressed = String(b.name === this.values.language);
     for (const b of this.lookButtons) b.ariaPressed = String(b.name === this.values.look);
     for (const b of this.presetButtons) b.ariaPressed = String(b.name === this.values.preset);
   }

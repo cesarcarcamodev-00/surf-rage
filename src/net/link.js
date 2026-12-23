@@ -6,7 +6,7 @@ import { networkThread } from './thread.js';
 
 const _inv = new Vector3();
 
-/** Connection to the race server: shared clock, own updates out, the other rider in. */
+/** Connection to the race server: shared clock, own updates out, the other riders in. */
 export class NetLink {
   /** on: { lobby, start, left, lost, refused } */
   constructor(game, look, on) {
@@ -44,6 +44,7 @@ export class NetLink {
       case 'lobby': this.on.lobby(m); break;
       case 'full': this.on.lobby({ full: true }); this.leave(); break;
       case 'start': this.startAt = m.at; this.you = m.you; this.hitId = 0; this.racing = true; this.on.start(m.riders, m.you, m.track); break;
+      case 'over': this.endRace(); break;
       case 's': { const s = puppet && unpackState(m.v); if (s) puppet.receive(s, game.time); break; }
       case 'kick': if (puppet) puppet.racer.showKick(m.side, game.time - m.t); break;
       case 'miss': if (puppet) game.events.push({ type: 'miss', racer: puppet.racer, side: m.side }); break;

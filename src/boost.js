@@ -1,9 +1,10 @@
+import { t } from './i18n.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 /** Boost paid for each move, before the combo multiplier. */
 const MOVES = {
-  kick: [12, 'Kick'], perfect: [20, 'Perfect kick'], counter: [24, 'Counter'], ko: [32, 'Knock-off'], payback: [22, 'Payback'], dodge: [15, 'Dodged'], pass: [9, 'Close pass'], buoy: [7, 'Buoy shave'],
+  kick: [12, 'Kick'], perfect: [20, 'Perfect kick'], counter: [24, 'Counter'], ko: [32, 'Knock-off'], payback: [22, 'Payback'], dodge: [15, 'Dodge'], pass: [9, 'Close pass'], buoy: [7, 'Buoy shave'],
   cell: [16, 'Boost cell'], skyCell: [26, 'Sky cell'], air: [0, 'Big air'], draft: [5, 'Slipstream'], drift: [7, 'Drift'], perfectDrift: [14, 'Perfect drift'],
 };
 const COMBO_TIME = 5, CELL_RESPAWN = 12;
@@ -29,7 +30,7 @@ export class BoostMeter {
     if (!this.chain.includes(move)) { this.chain.push(move); this.comboLeft = COMBO_TIME; }
     const combo = Math.min(1 + (this.chain.length - 1) * 0.25, 2), gain = Math.round(amount * combo);
     p.boost = Math.min(p.boost + gain, 100);
-    this.game.hud.earned(MOVES[move][1], gain, combo);
+    this.game.hud.earned(t(MOVES[move][1]), gain, combo);
   }
 
   onEvent(e) {
