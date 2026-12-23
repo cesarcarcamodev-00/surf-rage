@@ -26,7 +26,10 @@ import { Course, Terrain, World } from './world.js';
 const PRESETS = [
   { name: 'Riptide', a: '#ff1f6b', b: '#ffd21f', sex: 'woman', skin: '#d9a07c', hair: '#17110f', eyes: '#3f7f8f' }, { name: 'Marlin', a: '#0a7bff', b: '#e8f6ff', sex: 'man', skin: '#b57a52', hair: '#1c1410' }, { name: 'Mango', a: '#ff7a0f', b: '#12c9c0', sex: 'woman', skin: '#e6b594', hair: '#b98546', eyes: '#4f86b8' }, { name: 'Kelp', a: '#1fc743', b: '#f4ff3a', sex: 'man', skin: '#6f4329', hair: '#0f0b09' },
   { name: 'Sunny', a: '#ffc800', b: '#e3202f', sex: 'woman', skin: '#8f5a3c', hair: '#120c0a', eyes: '#7a4a20' }, { name: 'Urchin', a: '#7a35ff', b: '#3df0d0', sex: 'man', skin: '#d9a37c', hair: '#6b4526' }, { name: 'Lagoon', a: '#00c2c7', b: '#ff4fa0', sex: 'woman', skin: '#dba882', hair: '#5a2415', eyes: '#4c8a4a' }, { name: 'Coral', a: '#f0202c', b: '#ffffff', sex: 'man', skin: '#a56a45', hair: '#2b1c14' },
+  { name: 'Catracho', a: '#00b4e4', b: '#ffffff', flag: true, sex: 'man', skin: '#b07a50', hair: '#17110f' },
 ];
+/** Riders in a solo race. With more bikes than riders, the last ones after the player's own stay ashore. */
+const FIELD = 8;
 /**
  * wait: share of their power rivals give up when far ahead. chase: most extra power when behind, reached `reach` metres back.
  * aim: metres ahead of the player they try to ride. windup: seconds of warning before they kick the player.
@@ -79,7 +82,7 @@ class Game {
     this.water = new Water(this.scene, this.terrain, this.sky);
     this.spray = new Spray(this.scene);
     this.boosts = new BoostMeter(this);
-    this.everyone = PRESETS.map((_, i) => new Racer(i, this.scene, this));
+    this.everyone = PRESETS.slice(0, FIELD).map((_, i) => new Racer(i, this.scene, this));
     this.racers = this.everyone;
     this.drivers = this.everyone.map((r, i) => new Driver(r, i));
     this.player = this.racers[0];
@@ -251,7 +254,7 @@ class Game {
     PRESETS.forEach((p, i) => {
       const b = document.createElement('button');
       b.type = 'button'; b.title = p.name; b.ariaLabel = `${p.name} colours`; b.ariaPressed = String(i === 0);
-      b.style.background = `linear-gradient(115deg, ${p.a} 0 58%, ${p.b} 58%)`;
+      if (p.flag) b.className = 'flag'; else b.style.background = `linear-gradient(115deg, ${p.a} 0 58%, ${p.b} 58%)`;
       b.onclick = () => { this.selected = i; [...row.children].forEach((c, k) => { c.ariaPressed = String(k === i); }); this.#paint(); };
       row.append(b);
     });

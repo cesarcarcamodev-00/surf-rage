@@ -25,7 +25,7 @@ Gamepads work too: triggers for throttle and brake, bumpers to kick, A to boost.
 
 ## Riders and fights
 
-Pick a woman or a man on the menu; rivals are a mix.
+Pick a woman or a man on the menu; rivals are a mix. There are nine sets of colours, one of them the flag of Honduras with its five stars.
 
 A kick only counts if the boot reaches the other rider. Where it lands matters: head hits hurt most, arms and legs least. Hits stun the rider and can tear a hand off the bars. At zero balance they fall, often clinging on for a moment first. Fast crashes between bikes and into obstacles also cost balance.
 

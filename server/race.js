@@ -1,12 +1,11 @@
 import { cleanName, isPoint, sampleHistory, unpackState } from '../src/Helpers/NetHelpers.js';
 import { pickTrack } from '../src/tracks.js';
 import { KICK_FORCE } from '../src/skills.js';
-import { DELAYS, DUEL_DAMAGE, KICK_RANGE, KICK_WAIT, NAME_LENGTH, PLAYERS, READY_WAIT, START_TIME, STATES, ZONE_DAMAGE } from '../src/net/rules.js';
+import { BIKES, DELAYS, DUEL_DAMAGE, KICK_RANGE, KICK_WAIT, NAME_LENGTH, PLAYERS, READY_WAIT, START_TIME, STATES, ZONE_DAMAGE } from '../src/net/rules.js';
 
 const LEAD_IN = 5200, HISTORY = 1.2, WAIT_FOR_PROOF = 220;
 // Seconds after which a rider no longer holds up the next race: without any sign of life, or after someone else finished.
 const SILENT = 6, LAST_CALL = 60;
-const BIKES = 8;
 
 /** One race for two to four people: who is in, when it starts, and whether kicks really landed. */
 export class Race {

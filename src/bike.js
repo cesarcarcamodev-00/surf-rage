@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { loft, resampleTable, smoothPath } from './Helpers/GeometryHelpers.js';
-import { BUMP_GLSL, NOISE_GLSL, patchMaterial, WET_GLSL } from './Helpers/ShaderHelpers.js';
+import { BUMP_GLSL, NOISE_GLSL, patchMaterial, STAR_GLSL, WET_GLSL } from './Helpers/ShaderHelpers.js';
 import { lookUniforms, wetTime } from './looks.js';
 
 const V = THREE.Vector3;
@@ -72,11 +72,20 @@ function getGeometry(level) {
   return shared[level];
 }
 
+/** Honduras: blue, white and blue, with the five stars on both sides of the nose and behind the seat. */
+const FLAG = /* glsl */`
+  vec2 side=vec2(vL.z-.6,vL.y-.68), back=vec2(vL.x,(vL.y+vL.z)*.707+.81);
+  float nose=step(.5,vL.y)*step(.05,vL.z), white=nose*step(abs(side.y),.095);
+  white=max(white,step(abs(back.y),.155)*(1.-nose)*step(vL.z,-1.));
+  float stars=nose>.5?fiveStars(side,vec2(.18,.046),.043):fiveStars(back,vec2(.135,.085),.05), soft=max(fwidth(stars),.0005);
+  lc=mix(uA,vec3(.95),white); lc=mix(lc,uA,white*smoothstep(soft,-soft,stars));`;
+
 const LIVERY = /* glsl */`
   float diag=vL.z*1.0+abs(vL.x)*.9+vL.y*1.1; vec3 lc=uA;
   lc=mix(lc,uB,smoothstep(.0,.012,diag-.78)); lc=mix(lc,vec3(.95),smoothstep(.0,.012,diag-1.02)); lc=mix(lc,uA,smoothstep(.0,.012,diag-1.12));
   lc=mix(lc,vec3(.95),smoothstep(.0,.012,diag-1.62)); lc=mix(lc,uB,smoothstep(.0,.012,diag-1.7));
   float tail=-vL.z+abs(vL.x)*.5; lc=mix(lc,uB,smoothstep(.0,.012,tail-1.28)); lc=mix(lc,vec3(.02),smoothstep(.0,.012,tail-1.5));
+  if(uFlag>.5){ ${FLAG} }
   diffuseColor.rgb=lc;`;
 
 // Wind drives the water backwards along the hull.
@@ -84,10 +93,10 @@ const HULL_WATER = 'float water=uDamp*uWetness; vec2 wuv=vec2(vL.y+abs(vL.x)*.8,
 
 export function createBike() {
   const g = getGeometry(2), parts = [], group = new THREE.Group();
-  const colors = { uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uDamp: { value: 0 }, uWetness: lookUniforms.uWetness, uWetTime: wetTime };
+  const colors = { uA: { value: new THREE.Color() }, uB: { value: new THREE.Color() }, uFlag: { value: 0 }, uDamp: { value: 0 }, uWetness: lookUniforms.uWetness, uWetTime: wetTime };
   const paint = (code) => patchMaterial(new THREE.MeshPhysicalMaterial({ side: THREE.DoubleSide, roughness: 0.32, clearcoat: 1, clearcoatRoughness: 0.04, envMapIntensity: 0.95 }), {
     uniforms: colors, vertexHead: 'varying vec3 vL;\n', vertex: { begin_vertex: 'vL=position;' },
-    fragmentHead: `varying vec3 vL; uniform vec3 uA,uB;\n${NOISE_GLSL}${BUMP_GLSL}${WET_GLSL}`, fragment: {
+    fragmentHead: `varying vec3 vL; uniform vec3 uA,uB; uniform float uFlag;\n${NOISE_GLSL}${BUMP_GLSL}${WET_GLSL}${STAR_GLSL}`, fragment: {
       color_fragment: code,
       // The film bends reflections in the lacquer; the paint below stays as it is.
       clearcoat_normal_fragment_begin: `${HULL_WATER}
@@ -131,6 +140,7 @@ export function createBike() {
     group, handle,
     setLevel(level) { const next = getGeometry(Math.max(level, 0)); for (const [mesh, key] of parts) { mesh.geometry = next[key]; mesh.visible = level > 0 || (level < 0 ? OUTLINE.has(key) : !SMALL.has(key)); } },
     setDamp(v) { colors.uDamp.value = v; },
-    setColors(a, b) { colors.uA.value.set(a); colors.uB.value.set(b); },
+    /** flag: paints the flag of Honduras in place of the usual stripes. */
+    setColors(a, b, flag) { colors.uA.value.set(a); colors.uB.value.set(b); colors.uFlag.value = flag ? 1 : 0; },
   };
 }

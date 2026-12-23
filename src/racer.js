@@ -50,7 +50,7 @@ export class Racer {
 
   setPreset(preset, isPlayer) {
     Object.assign(this, { name: isPlayer ? 'YOU' : preset.name, color: preset.a, isPlayer });
-    this.model.setColors(preset.a, preset.b);
+    this.model.setColors(preset.a, preset.b, preset.flag);
     this.rider.setBody(preset.sex);
     this.rider.setColors(preset.a, preset.b, preset.skin, preset.hair, preset.eyes || '#5a3a22');
   }

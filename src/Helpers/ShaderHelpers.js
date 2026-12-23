@@ -78,5 +78,16 @@ export function patchMaterial(material, { uniforms = {}, vertexHead = '', fragme
   return material;
 }
 
+/** Five-pointed stars, one point up: distance to the edge, negative inside. `fiveStars` sets five in an X like the flag of Honduras. */
+export const STAR_GLSL = /* glsl */`
+float star(vec2 p,float r){
+  const vec2 k1=vec2(.809017,-.587785), k2=vec2(-.809017,-.587785);
+  p.x=abs(p.x); p-=2.*max(dot(k1,p),0.)*k1; p-=2.*max(dot(k2,p),0.)*k2; p.x=abs(p.x); p.y-=r;
+  vec2 ba=.42*vec2(.587785,.809017)-vec2(0.,1.); float h=clamp(dot(p,ba)/dot(ba,ba),0.,r);
+  return length(p-ba*h)*sign(p.y*ba.x-p.x*ba.y);
+}
+float fiveStars(vec2 p,vec2 apart,float r){ float x=abs(p.x)-apart.x; return min(star(p,r),min(star(vec2(x,p.y-apart.y),r),star(vec2(x,p.y+apart.y),r))); }
+`;
+
 /** The named entries of an object, names separated by spaces. */
 export const pickKeys = (object, names) => Object.fromEntries(names.split(' ').map((n) => [n, object[n]]));

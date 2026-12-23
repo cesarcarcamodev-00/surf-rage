@@ -63,8 +63,9 @@ body:not([data-screen=race]) #count{display:none}
 #menu h1{font:italic 900 clamp(60px,13.5vh,128px)/.82 var(--display);letter-spacing:-.04em;text-transform:uppercase;color:var(--sun);-webkit-text-stroke:5px var(--ink);paint-order:stroke fill;transform:rotate(-4deg);transform-origin:left;margin-bottom:8px;text-shadow:7px 7px 0 var(--pink)}
 #menu p{max-width:38ch;font-size:18px}
 #menu h2{font-size:15px;font-weight:600;margin-bottom:8px}
-#bikes{display:flex;gap:9px;flex-wrap:wrap}
+#bikes{display:flex;gap:6px;flex-wrap:wrap}
 #bikes button{background-origin:border-box!important;width:42px;height:42px;border-radius:9px;border:3px solid transparent;transition:transform .12s}
+#bikes .flag{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cpath fill='%2300b4e4' d='M0 0h36v36H0z'/%3E%3Cpath fill='%23fff' d='M0 11h36v15H0z'/%3E%3Cpath fill='%2300b4e4' d='M18.0 15.0L18.8 17.2L21.2 17.3L19.4 18.8L20.0 21.2L18.0 19.8L16.0 21.2L16.6 18.8L14.8 17.3L17.2 17.2zM9.0 11.8L9.8 14.0L12.2 14.1L10.4 15.6L11.0 18.0L9.0 16.6L7.0 18.0L7.6 15.6L5.8 14.1L8.2 14.0zM27.0 11.8L27.8 14.0L30.2 14.1L28.4 15.6L29.0 18.0L27.0 16.6L25.0 18.0L25.6 15.6L23.8 14.1L26.2 14.0zM9.0 18.6L9.8 20.8L12.2 20.9L10.4 22.4L11.0 24.8L9.0 23.4L7.0 24.8L7.6 22.4L5.8 20.9L8.2 20.8zM27.0 18.6L27.8 20.8L30.2 20.9L28.4 22.4L29.0 24.8L27.0 23.4L25.0 24.8L25.6 22.4L23.8 20.9L26.2 20.8z'/%3E%3C/svg%3E") center/cover}
 #bikes button:hover{transform:translateY(-3px)}
 #bikes button[aria-pressed=true]{border-color:#fff;transform:translateY(-3px) scale(1.08)}
 .segments{display:inline-flex;background:var(--glass);border-radius:9px;padding:4px}
