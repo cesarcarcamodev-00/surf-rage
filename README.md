@@ -89,7 +89,7 @@ On an iPhone, use Share, then Add to Home Screen, to play without the browser ba
 
 Two to four players, on the same Wi-Fi or over the internet.
 
-Type a nickname in the lobby; it shows above your bike, in the standings and in the results of the others, and is remembered. Without one you go by the name of your bike's colours.
+Type a nickname in the lobby; it shows above your bike in the bike's colour, in the standings and in the results of the others, and is remembered. Without one you go by the name of your bike's colours.
 
 Each rider presses **Ready**. The race starts as soon as everyone is ready, or 20 seconds after two are and nobody is still racing. Whoever joins during a race waits in the lobby for the next one.
 

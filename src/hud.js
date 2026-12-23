@@ -97,7 +97,7 @@ export class Hud {
 
   /** Nicknames to show above riders: a list of { racer, name }, empty in a solo race. */
   setTags(list) {
-    this.tags = list.map(({ racer, name }) => { const el = document.createElement('b'); el.textContent = name; return { racer, el }; });
+    this.tags = list.map(({ racer, name }) => { const el = document.createElement('b'); el.textContent = name; el.style.setProperty('--bike', racer.color); return { racer, el }; });
     $('tags').replaceChildren(...this.tags.map((tag) => tag.el));
   }
 
