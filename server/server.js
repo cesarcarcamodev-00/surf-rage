@@ -17,12 +17,14 @@ const MUSIC = fileURLToPath(new URL('music/', ROOT));
 const FILES = { '/': ['index.html', 'text/html'], '/styles.css': ['styles.css', 'text/css'], '/dist/game.js': ['dist/game.js', 'text/javascript'] };
 const MAX_CONNECTIONS = 20;
 const port = Number(process.env.PORT) || PORT, online = process.argv.includes('--online');
+// Render tells the server its public address here. Nothing else sets it.
+const hosted = process.env.RENDER_EXTERNAL_URL;
 // Only the start scripts ask for keys, because they are what starts the server again.
 const keys = process.argv.includes('--keys') && listenForKeys();
 const stopHint = keys ? 'Press R to restart, or Q to stop.' : 'Press Ctrl+C to stop.';
 const race = new Race((text) => console.log(text));
-/** What the lobby tells people to open. Online, this computer's own addresses stay private. */
-let addresses = online ? [] : localAddresses(port), connections = 0;
+/** What the lobby tells people to open. Online or hosted, this computer's own addresses stay private. */
+let addresses = hosted ? [hosted] : online ? [] : localAddresses(port), connections = 0;
 
 /** Sends a song, or the part asked for: iPhones only play songs that come in parts. */
 const sendSong = async (path, request, response) => {
@@ -42,7 +44,7 @@ const sendSong = async (path, request, response) => {
 
 const server = createServer(async (request, response) => {
   const path = request.url.split('?')[0];
-  if (path === '/race-info') { response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify({ addresses, online, stats: race.stats })); return; }
+  if (path === '/race-info') { response.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify({ addresses, online: online || Boolean(hosted), stats: race.stats })); return; }
   if (path.startsWith('/music/') && request.method === 'GET') { await sendSong(path, request, response); return; }
   const file = Object.hasOwn(FILES, path) && FILES[path];
   if (!file || request.method !== 'GET') { response.writeHead(404).end(); return; }
@@ -66,6 +68,7 @@ server.on('upgrade', (request, socket) => {
 });
 
 const showLocal = () => {
+  if (hosted) { console.log(`Surf Rage race server, online at ${hosted}`); return; }
   console.log('Surf Rage race server. Open one of these on every device, on the same Wi-Fi:');
   for (const a of [`http://localhost:${port}  (this computer)`, ...addresses]) console.log(`  ${a}`);
   console.log(stopHint);

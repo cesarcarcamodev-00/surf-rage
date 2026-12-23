@@ -107,6 +107,14 @@ This uses a free Cloudflare quick tunnel, meant for testing: anyone with the lin
 
 If the link does not appear, the window says why. The tunnel uses TCP port 7844, because many networks block cloudflared's default (QUIC, over UDP). If a network blocks that port too, try another one, such as a phone hotspot.
 
+### On Render, without your PC
+
+The game also runs as a Render web service: https://surf-rage.onrender.com. Everyone opens that address.
+
+- Settings: Node, branch `main`, build command `echo ok`, start command `node server/server.js`.
+- Pushing to `main` updates it, and ends any race in progress.
+- On the free plan it sleeps after 15 minutes without players. The next visit takes about a minute.
+
 ### Good to know
 
 The lobby can add delay (50, 100, 150 ms, or Rough with sudden stalls) to feel what an internet race would be like. The race shows the measured ping. Over Wi-Fi the page is not https, so phones steer with the buttons instead of tilting.
