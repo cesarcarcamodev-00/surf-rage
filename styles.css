@@ -42,6 +42,7 @@ body[data-screen=loading] #loading,body[data-screen=error] #error{display:grid}
 .call.hit{color:var(--aqua)}
 @keyframes call{0%{transform:scale(1.7) skewX(-14deg);opacity:0}14%{transform:none;opacity:1}78%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
 #warn{position:absolute;left:0;right:0;bottom:22%;text-align:center;font:italic 900 28px/1 var(--display);color:var(--sun)}
+#strikes{position:absolute;left:0;right:0;top:calc(78% + 6px);text-align:center;font-size:18px;line-height:1;letter-spacing:.3em;text-indent:.3em;color:#ff8fb5}
 .prompt{position:absolute;top:52%;display:flex;align-items:center;gap:10px;font:italic 900 22px/1 var(--display);opacity:0;transition:opacity .12s}
 .prompt kbd{font-size:20px;padding:9px 12px}
 .prompt.on{opacity:1}
@@ -189,6 +190,8 @@ body.touch[data-screen] #touchKick.threat{font-size:15px!important;padding:0}
   .touch #map{top:calc(var(--top) + 56px);right:12px;width:96px;height:96px}
   .touch #fps{top:var(--top)}.touch #ping{top:calc(var(--top) + 30px)}
   .touch #calls{top:24%}
+  /* Above the rider; lower down the buttons would cover it. */
+  .touch #warn{bottom:auto;top:39%}.touch #strikes{top:calc(39% + 36px)}
   #touchSteer span{width:clamp(66px,22vw,96px);height:116px}
   body.touch[data-screen] #touchGo{width:116px;height:116px}
   body.touch[data-screen] #touchKick{left:auto;right:calc(var(--r) + 100px);bottom:calc(var(--b) + 128px);width:86px;height:86px;font-size:21px!important}

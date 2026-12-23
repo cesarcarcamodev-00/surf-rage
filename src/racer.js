@@ -4,6 +4,7 @@ import { createBike } from './bike.js';
 import { applyImpulse, collide } from './Helpers/PhysicsHelpers.js';
 import { KICK_WAIT, ZONE_DAMAGE } from './net/rules.js';
 import { Rider } from './rider.js';
+import { CONES } from './tracks.js';
 import { COUNTER_COST, DRIFT, driftBurst, driftCharge, gradeKick, KICK_FORCE } from './skills.js';
 
 const V = THREE.Vector3;
@@ -18,6 +19,13 @@ const BUOYANCY = (MASS * GRAVITY) / HULL_POINTS.length / 0.24;
 const KICK_HIT = 0.225, KICK_REACH = 0.4, KICK_END = 0.66;
 
 const _r = new V(), _p = new V(), _v = new V(), _f = new V(), _t = new V(), _n = new V(), _q = new THREE.Quaternion(), _w = {}, _m = new THREE.Matrix4(), _aim = new V();
+
+/**
+ * Leaving the track. Past the cones by `margin` metres is off course; back between them is on it again.
+ * After `grace` seconds that is a strike, and one more every `again` seconds out there. The last of `most` puts the bike back.
+ * Nobody gets a strike within `shoved` seconds of being kicked or thrown off.
+ */
+export const STRIKES = { most: 3, margin: 3, grace: 0.5, again: 2.5, shoved: 2 };
 
 export class Racer {
   constructor(index, scene, world) {
@@ -59,7 +67,7 @@ export class Racer {
 
   reset(s, lane) {
     this.place(s, lane);
-    Object.assign(this, { dist: s, lap: 1, balance: 100, boost: this.isPlayer ? 25 : 45, state: 'ride', timer: 0, kick: null, kickCooldown: 0, airTime: 0, wet: 1, finished: 0, offTime: 0, stuck: 0, protect: 0, kos: 0, upside: 0, slam: 0, sore: 0, boosting: false, lateral: 0, power: 1, invuln: 0, stun: 0, attack: null, drift: { held: 0, side: 0 }, burst: 0 });
+    Object.assign(this, { dist: s, lap: 1, balance: 100, boost: this.isPlayer ? 25 : 45, state: 'ride', timer: 0, kick: null, kickCooldown: 0, airTime: 0, wet: 1, finished: 0, offTime: 0, stuck: 0, protect: 0, kos: 0, upside: 0, slam: 0, sore: 0, boosting: false, lateral: 0, power: 1, invuln: 0, stun: 0, attack: null, drift: { held: 0, side: 0 }, burst: 0, out: null, strikes: 0, shoved: 0 });
     this.rider.recover();
     this.input.throttle = this.input.brake = this.input.steer = 0;
   }
@@ -271,6 +279,7 @@ export class Racer {
     this.stuck = crawling ? this.stuck + dt : 0;
     this.offTime = near.distance > 80 ? this.offTime + dt : 0;
     if (!this.puppet && (this.offTime > 2.5 || (this.stuck > (this.isPlayer ? 6 : 3) && (this.grounded > 0 || !this.isPlayer)))) this.recover();
+    if (this.isPlayer) this.#updateStrikes(dt, near);
     if (this.upside > 1.2 && this.riding && !this.puppet) this.knockOff(new V(0, 1.2, 0), null);
 
     // Smooth state between physics ticks.
@@ -312,6 +321,25 @@ export class Racer {
     R.finish(this.state === 'fallen', dt, ocean.height(R.joints.chest.x, R.joints.chest.z, time));
     this.model.handle.quaternion.setFromAxisAngle(HANDLE_AXIS, R.steer * 0.42);
     this.#updateWake(dt);
+  }
+
+  /** Counts the times the player leaves the track. `out` remembers where they left it, so cutting a corner gains nothing. */
+  #updateStrikes(dt, { index, distance }) {
+    this.shoved = this.riding ? Math.max(this.shoved - dt, 0) : STRIKES.shoved;
+    if (!this.world.racing || this.finished || distance < CONES) { this.out = null; return; }
+    if (!this.out) {
+      if (distance < CONES + STRIKES.margin) return;
+      const { points, tangents } = this.world.course, c = points[index], tan = tangents[index];
+      this.out = { dist: this.dist, side: Math.sign((this.pos.x - c.x) * tan.z - (this.pos.z - c.z) * tan.x) || 1, left: STRIKES.grace };
+    }
+    if (this.shoved > 0) return;
+    this.out.left -= dt;
+    if (this.out.left > 0) return;
+    this.out.left = STRIKES.again;
+    this.strikes++;
+    const back = this.strikes >= STRIKES.most;
+    this.world.events.push({ type: 'strike', racer: this, count: this.strikes, back });
+    if (back) { this.strikes = 0; this.recover(); }
   }
 
   /** Holding a hard turn slides the bike and charges it; steering out in time pays with a burst of speed. */
@@ -434,7 +462,7 @@ export class Racer {
    */
   takeHit(by, { zone, at, push, power = 1, damage, ko, confirmed, seen, grade }) {
     if (!this.riding) return;
-    if (!this.puppet) { this.balance = ko ? 0 : confirmed ? Math.max(this.balance - damage, 1) : this.balance - damage; this.sore = 5; }
+    if (!this.puppet) { this.balance = ko ? 0 : confirmed ? Math.max(this.balance - damage, 1) : this.balance - damage; this.sore = 5; this.shoved = STRIKES.shoved; }
     const weak = 1 - clamp(this.balance / 100, 0, 1), force = clamp(((damage || 40) / 60) * (0.75 + weak * 0.6), 0.25, 1);
     if (!seen) {
       // The rider's grip and seat pass on the shove; the lever arm rolls and turns the bike.
@@ -464,11 +492,12 @@ export class Racer {
   }
 
   recover() {
-    const s = this.dist;
-    this.place(s, clamp((this.slot - 3.5) * 2, -8, 8));
+    // Off course, back to where the bike left it.
+    const s = this.out ? this.out.dist : this.dist;
+    this.place(s, this.out ? this.out.side * 10 : clamp((this.slot - 3.5) * 2, -8, 8));
     this.dist = s;
     this.vel.copy(this.world.course.tangentAt(s)).multiplyScalar(9);
-    Object.assign(this, { state: 'ride', offTime: 0, stuck: 0, upside: 0, kick: null, attack: null, stun: 0, balance: Math.max(this.balance, 60), invuln: 2 });
+    Object.assign(this, { state: 'ride', offTime: 0, stuck: 0, upside: 0, out: null, kick: null, attack: null, stun: 0, balance: Math.max(this.balance, 60), invuln: 2 });
     this.rider.recover();
   }
 

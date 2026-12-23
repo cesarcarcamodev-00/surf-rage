@@ -38,6 +38,9 @@ export const TRACKS = [
   },
 ];
 
+/** Metres from the middle of the track to the cones on each side. */
+export const CONES = 19;
+
 /** A random track, but never the same one three times running. */
 export function pickTrack(recent, count = TRACKS.length) {
   const [a, b] = recent.slice(-2), pick = Math.floor(Math.random() * count);

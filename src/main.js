@@ -12,7 +12,7 @@ import { Hud } from './hud.js';
 import { Lobby } from './net/lobby.js';
 import { Controls } from './input.js';
 import { createPost } from './post.js';
-import { Racer, resolveCollisions } from './racer.js';
+import { Racer, STRIKES, resolveCollisions } from './racer.js';
 import { setLook, wetTime } from './looks.js';
 import { Settings } from './settings.js';
 import { Sky } from './sky.js';
@@ -504,7 +504,11 @@ class Game {
         if (e.target === p) { this.shake = Math.max(this.shake, 0.5); this.hud.say(t('{0} countered you', e.racer.name), 'bad'); navigator.vibrate?.(90); }
       } else if (e.type === 'dodged') this.hud.say(t('{0} dodged. Kick when level', e.racer.name), 'bad');
       else if (e.type === 'drift') this.sound.release(e.full);
-      else if (e.type === 'spill') this.hud.say(t('Held too long'), 'bad');
+      else if (e.type === 'strike') {
+        this.hud.say(e.back ? t('Strike {0}. Back to where you left', e.count) : t('Strike {0} of {1}', e.count, STRIKES.most), 'bad');
+        this.sound.warn(); navigator.vibrate?.(e.back ? 120 : 50);
+        if (e.back) this.flash = 0.5;
+      } else if (e.type === 'spill') this.hud.say(t('Held too long'), 'bad');
       else if (e.type === 'bodySplash') {
         this.spray.burst(e.at, e.power, e.racer.vel); this.water.sim.splash(e.at.x, e.at.z, 1, 0.5);
         if (near > 0) this.sound.splash(e.power * near);

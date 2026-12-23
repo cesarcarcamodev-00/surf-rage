@@ -3,7 +3,7 @@ export const SPANISH = {
   // Race display
   Lap: 'Vuelta', Time: 'Tiempo', 'Knocked off': 'Derribos', Kick: 'Patada', Counter: 'Contra', Drift: 'Derrape', Boost: 'Turbo', Balance: 'Equilibrio', Brake: 'Freno', Go: 'Gas', YOU: 'TÚ',
   Pause: 'Pausa', Steering: 'Dirección',
-  'Climbing back on': 'Volviendo a subir', 'Wrong way': 'Sentido contrario', 'Off course': 'Fuera de la pista', 'GO!': '¡YA!',
+  'Climbing back on': 'Volviendo a subir', 'Wrong way': 'Sentido contrario', 'Off course': 'Fuera de la pista', 'Strike {0} of {1}': 'Falta {0} de {1}', 'Strike {0}. Back to where you left': 'Falta {0}. Vuelves a donde saliste', 'GO!': '¡YA!',
   'Final lap': 'Última vuelta', 'Lap {0}': 'Vuelta {0}', 'You take the lead': 'Vas en cabeza', Perfect: 'Perfecta', 'Countered!': '¡Contraataque!',
   '{0} is in the water': '{0} está en el agua', '{0} got you. Get even for extra boost': '{0} te derribó. Véngate y gana más turbo', Wipeout: 'Al agua',
   '{0} countered you': '{0} contraatacó', '{0} dodged. Kick when level': '{0} esquivó. Patea cuando vayan a la par', 'Held too long': 'Demasiado tiempo', Dodged: 'Esquivó',

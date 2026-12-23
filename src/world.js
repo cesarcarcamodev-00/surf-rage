@@ -7,6 +7,7 @@ import { buildRock } from './Helpers/RockHelpers.js';
 import { BUMP_GLSL, NOISE_GLSL, patchMaterial, ROCK_GLSL } from './Helpers/ShaderHelpers.js';
 import { createBannerTexture, createLeafTexture } from './Helpers/TextureHelpers.js';
 import { addCity, cityHeight, createCityGround } from './city.js';
+import { CONES } from './tracks.js';
 import { waveUniforms } from './waves.js';
 
 export const BRIGHT = ['#ff2d78', '#ffd21f', '#00d5c8', '#ff7a1a', '#7b4dff', '#35d04a', '#ffffff', '#1e8bff'];
@@ -323,7 +324,7 @@ export class World {
     this.buoys = [];
     const per = 46, count = Math.floor(this.course.length / per);
     for (let i = 0; i < count; i++) for (const side of [-1, 1]) {
-      const p = this.course.at(i * per + 20, side * 19);
+      const p = this.course.at(i * per + 20, side * CONES);
       this.buoys.push({ x: p.x, z: p.z, ox: 0, oz: 0, vx: 0, vz: 0, side });
     }
     this.buoyMesh = new THREE.InstancedMesh(g, new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.32, clearcoat: 0.7, clearcoatRoughness: 0.2 }), this.buoys.length);

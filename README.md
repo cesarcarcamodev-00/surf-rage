@@ -37,6 +37,10 @@ A kick only counts if the boot reaches the other rider. Where it lands matters: 
 
 Easy rivals wait for you, never dodge, and forgive bad timing. Normal rivals wait a little, chase when you pull away, and sometimes dodge. Hard rivals never wait, chase hardest, and also counter. The values are in `src/skills.js` and at the top of `src/main.js`.
 
+## Staying on course
+
+Passing the cones by a few metres is a strike, and staying out there adds another every 2.5 seconds. The third puts you back where you last left the track, and the count starts again. Progress made outside is lost, so cutting a corner does not pay; **R** also returns you to that spot. Being kicked out gives you two seconds to get back. Computer rivals have no strikes: they follow the track. The values are in `STRIKES` in `src/racer.js`.
+
 ## Earning boost
 
 | Move | Boost |
