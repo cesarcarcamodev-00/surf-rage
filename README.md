@@ -37,7 +37,7 @@ A kick only counts if the boot reaches the other rider. Where it lands matters: 
 | Carve: hold a hard, sliding turn | 6 every 0.9 s |
 | Skim past a buoy | 7 |
 | Big air | 13 per second in the air |
-| Boost cell / sky cell above a ramp's landing | 16 / 26 |
+| Boost cell / sky cell past a ramp (one for normal jumps, one farther and higher for fast ones) | 16 / 26 |
 
 Different moves within five seconds build a combo worth up to double. The values are in `src/boost.js`.
 
@@ -49,7 +49,7 @@ Different moves within five seconds build a combo worth up to double. The values
 
 On GitHub Pages step 2 is not needed: push the songs, or upload them into `music` on the GitHub website, and the list is refreshed when the site is published.
 
-Songs play in random order during races, and all of them play before any repeats. With an empty folder the built-in tune plays.
+Each race gets one song, picked at random and looped until you leave the race. Every song gets its turn before any comes back. Loops have no gap, except when `index.html` is opened from disk. With an empty folder the built-in tune plays.
 `npm run build` and `npm start` also refresh the list. The race server reads the folder itself, so there step 2 is not needed.
 On a public site anyone can download the songs, so use music you are allowed to share. GitHub refuses files over 100 MB, or over 25 MB when uploaded on its website.
 
@@ -67,7 +67,8 @@ Host the folder on an https address (GitHub Pages works) and open it in the phon
 
 - Hold **Go** to ride, and tilt the phone like a steering wheel to turn.
 - **Kick** hits the nearest rival and lights up when one is in reach. Hold **Boost** to use boost.
-- Settings has left and right buttons instead of tilt, and tilt sensitivity.
+- To kick without losing speed, slide your thumb from **Go** or **Boost** onto **Kick**. The bike keeps going, and the boost stays on.
+- Settings has left and right buttons instead of tilt, and tilt sensitivity. Set Speed to **Rides by itself** to free a thumb: **Brake** then replaces **Go**.
 
 Browsers only allow tilt on https pages. Elsewhere the steering buttons appear by themselves.
 On an iPhone, use Share, then Add to Home Screen, to play without the browser bars.
@@ -124,7 +125,7 @@ What is done, what is untested and what comes next is in `PROGRESS.md`.
 - `src/looks.js`: colours, sun, haze and film grade of each look
 - `src/world.js`: course, islands, scenery, ramps
 - `src/touch.js`: phone controls
-- `src/songs.js`: plays the songs of the `music` folder; `server/songs.js` makes the list
+- `src/songs.js`: picks a song of the `music` folder for each race and loops it; `server/songs.js` makes the list
 - `src/net/`: racing a friend: lobby, server link, prediction of the other bike, shared rules
 - `server/`: race server: serves the game, runs the shared clock, judges kicks
 - `src/ai.js`: rivals; difficulty values are in `src/main.js`

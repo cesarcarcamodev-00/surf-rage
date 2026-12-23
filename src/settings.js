@@ -18,7 +18,10 @@ const GRAPHICS = {
 };
 const TOGGLES = { bloom: 'Glow', droplets: 'Water on the lens', rush: 'Speed blur', shake: 'Camera shake', steady: 'Hold 60 fps', fps: 'FPS counter' };
 /** Phone only. */
-const TOUCH = { steering: { label: 'Steering', values: [['tilt', 'Tilt the phone'], ['buttons', 'Left and right buttons']] } };
+const TOUCH = {
+  steering: { label: 'Steering', values: [['tilt', 'Tilt the phone'], ['buttons', 'Left and right buttons']] },
+  speed: { label: 'Speed', values: [['hold', 'Hold Go to ride'], ['auto', 'Rides by itself']] },
+};
 const RANGES = { fov: ['Field of view', 55, 95, '°'], volume: ['Volume', 0, 100, '%'], music: ['Music', 0, 100, '%'], tilt: ['Tilt for full turn', 12, 45, '°'] };
 
 const level = (resolution, antialiasing, reflections, water, riders, shadows, spray, scenery, bloom = true) =>
@@ -33,7 +36,7 @@ const PRESETS = {
 /** Auto walks down this list until the game runs smoothly. */
 const AUTO = [PRESETS.high, PRESETS.medium, level(75, 2, 'low', 'medium', 'low', 'low', 'medium', 'medium'), PRESETS.low, level(50, 0, 'off', 'low', 'low', 'off', 'low', 'low', false)];
 const PRESET_NAMES = [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra'], ['extreme', 'Extreme']];
-const DEFAULTS = { preset: 'auto', look: 'sunset', ...PRESETS.medium, droplets: true, rush: true, shake: true, steady: true, fps: false, fov: 66, volume: 70, music: 100, steering: 'tilt', tilt: 24 };
+const DEFAULTS = { preset: 'auto', look: 'sunset', ...PRESETS.medium, droplets: true, rush: true, shake: true, steady: true, fps: false, fov: 66, volume: 70, music: 65, steering: 'tilt', speed: 'hold', tilt: 24 };
 
 export class Settings {
   constructor(integrated, onChange) {

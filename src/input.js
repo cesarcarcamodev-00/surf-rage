@@ -42,7 +42,7 @@ export class Controls {
     let follow = want === 0 ? 10 : 6.5;
     if (this.touch?.active) {
       const t = this.touch.read();
-      throttle = Math.max(throttle, t.throttle); boost ||= t.boost;
+      throttle = Math.max(throttle, t.throttle); brake = Math.max(brake, t.brake); boost ||= t.boost;
       if (t.steer) { want = clamp(want + t.steer, -1, 1); if (this.touch.tilting) follow = 14; }
     }
     this.steer = damp(this.steer, want, follow, dt);

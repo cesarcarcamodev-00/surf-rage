@@ -129,7 +129,11 @@ body:is([data-screen=settings],[data-screen=menu]) #fps{left:auto;right:14px;tra
 /* With steering buttons on the left, everything else moves to the right thumb. */
 .touch:not(.tilt) #touchKick{left:auto;right:calc(var(--r) + 134px);width:96px;height:96px}
 .touch:not(.tilt) #touchBoost{left:auto;right:calc(var(--r) + 70px);bottom:calc(var(--b) + 114px)}
-.touch:not(.tilt) .tilt-help{display:none}
+.touch:not(.tilt) .tilt-help,.autogo .go-help{display:none}
+#touchBrake{display:none;left:calc(var(--l) + 102px);bottom:calc(var(--b) + 78px);width:74px;height:74px;font-size:16px!important;opacity:.75}
+.autogo #touchGo{display:none}.autogo #touchBrake{display:block}
+.touch.autogo #touchBoost{left:auto;right:var(--r);bottom:var(--b);width:124px;height:124px;font-size:28px}
+.touch:not(.tilt) #touchBrake{left:auto;right:calc(var(--r) + 80px);bottom:calc(var(--b) + 134px)}
 #touchPause{right:var(--r);top:10px;width:46px;height:46px;display:flex;gap:5px;align-items:center;justify-content:center}
 #touchPause i{width:5px;height:17px;background:#fff;border-radius:2px}
 #touchOptions{display:grid;gap:10px}

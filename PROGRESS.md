@@ -9,7 +9,7 @@ Last updated: 22 December 2026. How to play, host and build is in `README.md`.
 3. Open `index.html` to play solo, or run `npm run friends` to host on Wi-Fi.
 4. To host online, also install cloudflared, then run `npm run online`.
 
-The project is not in git yet, so the copied folder is the only history.
+The project is on GitHub (`cesarcarcamodev-00/surf-rage`); every push to `main` publishes the game.
 
 ## Done
 
@@ -23,14 +23,13 @@ The project is not in git yet, so the copied folder is the only history.
 - Wet skin, hair, cloth and hulls in the film looks: beads, trickles and sheen (`WET_GLSL` in `src/Helpers/ShaderHelpers.js`, amount per rider in `Racer.damp`)
 - Palms, bushes and ferns with cut-out leaves that glow against the sun: shapes in `src/Helpers/PlantHelpers.js`, leaf picture in `createLeafTexture`, planting in `src/world.js`
 - Boulders and beach stones (`src/Helpers/RockHelpers.js`), layered cliffs (`ROCK_GLSL` in `src/Helpers/ShaderHelpers.js`) and sand with ripples, grains and a wet edge (`Terrain.createMesh` in `src/world.js`)
-- Background songs from the `music` folder in random order, with the built-in tune when it is empty (`src/songs.js`, list made by `npm run songs`)
+- One looping song from the `music` folder per race, picked at random, with the built-in tune when it is empty (`src/songs.js`, list made by `npm run songs`)
 - Phone controls: Go, Kick, Boost, and tilt or button steering
 - Two-player prototype: lobby, shared clock, prediction of the other bike, kicks judged by the server, rematch, computer takeover when a player leaves, added delay for testing
 - Online hosting through a Cloudflare quick tunnel, and `npm run pack` for a folder that runs on any PC
 
 ## Not tested yet
 
-- Publishing through `.github/workflows/pages.yml` on GitHub itself. Its build commands were rehearsed in a clean copy.
 - A real Cloudflare link. The first try failed because the network blocked UDP. The tunnel now uses TCP, which has only been tested with a stand-in for Cloudflare.
 - Any real phone, solo or online: speed, tilt, touch, heat
 - Two separate devices racing each other. So far it has been two browsers on one PC.

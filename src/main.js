@@ -280,6 +280,7 @@ class Game {
 
   #countDown() {
     this.state = 'countdown'; this.timer = 4.2; this.count = 4; this.paused = false;
+    this.sound.songs.newRace();
     this.hud.screen('race'); this.hud.count('');
     this.camYaw = Math.atan2(this.player.Z.x, this.player.Z.z);
     document.activeElement?.blur();

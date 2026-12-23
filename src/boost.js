@@ -7,6 +7,10 @@ const MOVES = {
   cell: [16, 'Boost cell'], skyCell: [26, 'Sky cell'], air: [0, 'Big air'], draft: [5, 'Slipstream'], carve: [6, 'Carve'],
 };
 const COMBO_TIME = 5, CELL_RESPAWN = 12;
+// Metres past a ramp's middle and above the water. The first suits normal jumps, the second fast ones, which fly over the first.
+const SKY_CELLS = [[19, 4], [33, 9.5]];
+// How far away a cell is caught, along the water and in height. Sky cells forgive more, as nobody can steer in the air.
+const REACH = { water: [2.1, 2], sky: [2.4, 2.4] };
 const _d = new THREE.Vector3();
 
 /** Watches the player ride and turns bold moves into boost. */
@@ -79,7 +83,7 @@ export class BoostMeter {
   }
 }
 
-/** Glowing cells: rows across the racing line, plus one hanging above each ramp's landing. */
+/** Glowing cells: rows across the racing line, plus two along the flight off each ramp. */
 export class BoostCells {
   constructor(scene, course, ocean, ramps) {
     this.ocean = ocean;
@@ -88,7 +92,8 @@ export class BoostCells {
     for (const [f, lane, drift] of [[0.055, -7, 3], [0.2, 6, -3], [0.38, -2, 4], [0.56, 7, -4], [0.73, -8, 3], [0.94, 5, -3]]) {
       for (let i = 0; i < 4; i++) add(f * course.length + i * 13, lane + i * drift, 0);
     }
-    for (const r of ramps) add(r.s + 17, r.lane, 3.6);
+    // Straight ahead of the ramp, not along the course, which may already be turning.
+    for (const r of ramps) for (const [d, lift] of SKY_CELLS) this.cells.push({ x: r.x + r.tx * d, z: r.z + r.tz * d, lift, y: 0, wait: 0, size: 1 });
     const geometry = mergeGeometries([new THREE.OctahedronGeometry(0.42).scale(0.75, 1.35, 0.75).toNonIndexed(), new THREE.TorusGeometry(0.82, 0.085, 10, 36).toNonIndexed()]);
     this.mesh = new THREE.InstancedMesh(geometry, new THREE.MeshStandardMaterial({ color: '#ffe23d', emissive: '#ffb300', emissiveIntensity: 1.5, roughness: 0.25 }), this.cells.length);
     this.mesh.frustumCulled = false;
@@ -101,8 +106,8 @@ export class BoostCells {
     this.cells.forEach((c, i) => {
       c.wait = Math.max(c.wait - dt, 0);
       c.y = this.ocean.height(c.x, c.z, t) + 1.15 + c.lift + Math.sin(t * 2 + i) * 0.12;
-      const dy = player.pos.y + 0.7 - c.y;
-      if (c.wait === 0 && player.riding && (player.pos.x - c.x) ** 2 + (player.pos.z - c.z) ** 2 < 4.4 && Math.abs(dy) < 2) { c.wait = CELL_RESPAWN; onTake(c); }
+      const dy = player.pos.y + 0.7 - c.y, [flat, tall] = c.lift ? REACH.sky : REACH.water;
+      if (c.wait === 0 && player.riding && (player.pos.x - c.x) ** 2 + (player.pos.z - c.z) ** 2 < flat * flat && Math.abs(dy) < tall) { c.wait = CELL_RESPAWN; onTake(c); }
       c.size += ((c.wait > 0 ? 0 : 1) - c.size) * Math.min(dt * 9, 1);
       const o = this.object;
       o.position.set(c.x, c.y, c.z); o.rotation.y = t * 1.8 + i; o.scale.setScalar(Math.max(c.size, 0.001) * (c.lift ? 1.3 : 1));
