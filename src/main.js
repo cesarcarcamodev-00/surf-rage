@@ -1,0 +1,514 @@
+import * as THREE from 'three';
+import { Driver } from './ai.js';
+import { Sound } from './audio.js';
+import { BoostCells, BoostMeter } from './boost.js';
+import { measureRefresh } from './Helpers/DeviceHelpers.js';
+import { clamp, damp, lerp } from './Helpers/MathHelpers.js';
+import { loadJson, saveJson } from './Helpers/StorageHelpers.js';
+import { Hud } from './hud.js';
+import { Lobby } from './net/lobby.js';
+import { Controls } from './input.js';
+import { createPost } from './post.js';
+import { Racer, resolveCollisions } from './racer.js';
+import { setLook, wetTime } from './looks.js';
+import { Settings } from './settings.js';
+import { Sky } from './sky.js';
+import { Spray } from './spray.js';
+import { TouchControls } from './touch.js';
+import { Water } from './water.js';
+import { Ocean, waveUniforms } from './waves.js';
+import { Course, Terrain, World } from './world.js';
+
+const PRESETS = [
+  { name: 'Riptide', a: '#ff1f6b', b: '#ffd21f', sex: 'woman', skin: '#d9a07c', hair: '#17110f', eyes: '#3f7f8f' }, { name: 'Marlin', a: '#0a7bff', b: '#e8f6ff', sex: 'man', skin: '#b57a52', hair: '#1c1410' }, { name: 'Mango', a: '#ff7a0f', b: '#12c9c0', sex: 'woman', skin: '#e6b594', hair: '#b98546', eyes: '#4f86b8' }, { name: 'Kelp', a: '#1fc743', b: '#f4ff3a', sex: 'man', skin: '#6f4329', hair: '#0f0b09' },
+  { name: 'Sunny', a: '#ffc800', b: '#e3202f', sex: 'woman', skin: '#8f5a3c', hair: '#120c0a', eyes: '#7a4a20' }, { name: 'Urchin', a: '#7a35ff', b: '#3df0d0', sex: 'man', skin: '#d9a37c', hair: '#6b4526' }, { name: 'Lagoon', a: '#00c2c7', b: '#ff4fa0', sex: 'woman', skin: '#dba882', hair: '#5a2415', eyes: '#4c8a4a' }, { name: 'Coral', a: '#f0202c', b: '#ffffff', sex: 'man', skin: '#a56a45', hair: '#2b1c14' },
+];
+const DIFFICULTY = {
+  easy: { speed: 0.9, damage: 0.65, aggression: 0.55 }, normal: { speed: 0.97, damage: 1, aggression: 1 }, hard: { speed: 1.03, damage: 1.3, aggression: 1.5 },
+};
+const STEP = 1 / 120;
+const RIDER_KEY = 'surf-rage-rider';
+// Bikes nearer than this get shadows and mirror images.
+const DETAIL_RANGE = { off: 12, low: 12, medium: 28, high: 75, ultra: 120 };
+// Distance up to which each model level is used: [middle, standard, close-up].
+const MODEL_RANGE = { low: [8, 0, 0], medium: [16, 7, 0], high: [70, 14, 0], ultra: [400, 400, 40] };
+const MAX_PIXELS = 34e6;
+const V = THREE.Vector3;
+
+class Game {
+  /** refresh: milliseconds between screen refreshes. */
+  constructor(refresh) {
+    // 60 fps is the goal, or the screen's own rate when that is lower.
+    this.budget = clamp(refresh, 1000 / 60, 1000 / 48) * 1.06;
+    const canvas = document.getElementById('view');
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+    this.renderer.toneMapping = THREE.NoToneMapping;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.autoClear = true;
+    this.scene = new THREE.Scene();
+    this.camera = new THREE.PerspectiveCamera(68, 1, 0.15, 9000);
+    this.camera.layers.enable(1); this.camera.layers.enable(2);
+    this.time = this.viewTime = 20; this.dynamic = 1; this.raceTime = 0; this.events = []; this.laps = 3; this.difficulty = DIFFICULTY.normal; this.racing = false;
+    this.slow = 1; this.shake = 0; this.wet = 0; this.flash = 0; this.accum = 0; this.camMode = 0; this.selected = 0;
+
+    this.sex = loadJson(RIDER_KEY).sex === 'man' ? 'man' : 'woman';
+    this.course = new Course();
+    this.terrain = new Terrain(this.course);
+    this.ocean = new Ocean(this.terrain);
+    this.sky = new Sky(this.renderer, this.scene);
+    this.world = new World(this.scene, this.course, this.terrain, this.ocean);
+    this.water = new Water(this.scene, this.terrain, this.sky);
+    this.spray = new Spray(this.scene);
+    this.cells = new BoostCells(this.scene, this.course, this.ocean, this.world.ramps);
+    this.boosts = new BoostMeter(this);
+    this.everyone = PRESETS.map((_, i) => new Racer(i, this.scene, this));
+    this.racers = this.everyone;
+    this.drivers = this.everyone.map((r, i) => new Driver(r, i));
+    this.player = this.racers[0];
+    this.order = [...this.racers];
+    this.post = createPost(this.renderer, this.scene, this.camera);
+    this.sound = new Sound(); this.controls = new Controls(); this.hud = new Hud(this.course, this.terrain);
+    this.camPos = new V(); this.camLook = new V(); this.camYaw = 0; this.focus = new V();
+    // Integrated graphics start a few steps down instead of stuttering first.
+    const gl = this.renderer.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info');
+    const integrated = /Intel|UHD|Iris|Mali|Adreno|SwiftShader/i.test(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : '');
+    this.settings = new Settings(integrated, () => this.#applySettings());
+    // If a setting is too much for the card, come back on Auto rather than crash again.
+    canvas.addEventListener('webglcontextlost', () => { if (this.settings.values.preset !== 'auto') { this.settings.setPreset('auto'); location.reload(); } });
+    addEventListener('resize', () => this.resize());
+    this.touch = this.controls.touch = new TouchControls(this.settings, () => this.controls.pressed.add('Space'), (text) => this.hud.say(text, 'info'));
+    this.#applySettings();
+    this.lobby = new Lobby(this);
+    this.#bindMenu();
+    this.menu();
+    this.simulate(0);
+    this.#warmUp();
+    this.last = performance.now();
+    this.renderer.setAnimationLoop((now) => {
+      const ms = now - this.last, real = clamp(ms / 1000, 0, 0.1);
+      this.last = now;
+      // Before drawing: changing the resolution wipes the canvas, which would show as a blink.
+      this.#holdFrameRate(ms);
+      this.frame(Math.min(real, this.net ? 0.1 : 0.05));
+      if (ms > 0) this.hud.fps(ms, this.renderer);
+    });
+  }
+
+  resize() {
+    const w = innerWidth || 1280, h = innerHeight || 720, v = this.settings.values, gl = this.renderer.getContext();
+    const samples = Math.min(v.antialiasing, this.renderer.capabilities.maxSamples), limit = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
+    let scale = (devicePixelRatio * v.resolution * this.dynamic) / 100;
+    if (v.preset === 'auto') scale = Math.min(scale, 1.5);
+    this.drawn = this.dynamic;
+    this.scale = Math.min(scale, limit / w, limit / h, Math.sqrt(MAX_PIXELS / (w * h)));
+    this.renderer.setPixelRatio(this.scale);
+    this.renderer.setSize(w, h, false);
+    for (const t of [this.post.composer.renderTarget1, this.post.composer.renderTarget2]) if (t.samples !== samples) { t.samples = samples; t.dispose(); }
+    this.post.composer.setPixelRatio(this.scale);
+    this.post.composer.setSize(w, h);
+    this.post.uniforms.uAspect.value = w / h;
+    this.water.setSize(this.renderer, w * this.scale, h * this.scale);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
+  #applySettings() {
+    const v = this.settings.values;
+    if (this.look !== v.look) {
+      this.look = v.look;
+      const look = setLook(v.look);
+      this.sky.applyLook(look); this.post.applyLook(look); this.water.uniforms.uFog.value = look.fog;
+    }
+    this.water.setQuality(v.reflections, v.water);
+    this.sky.setShadows(v.shadows, this.renderer.capabilities.maxTextureSize);
+    this.world.setTreeRange(v.scenery);
+    this.world.setScenery(v.scenery, v.shadows === 'ultra');
+    this.spray.setAmount(v.spray);
+    this.touch.sync();
+    this.detailRange = Math.max(DETAIL_RANGE[v.shadows], DETAIL_RANGE[v.reflections]);
+    this.post.composer.passes[1].enabled = v.bloom;
+    this.sound.setLevels(v.volume / 100, v.music / 100);
+    document.body.classList.toggle('show-fps', v.fps);
+    // Resizing reallocates every buffer, so leave it alone while a slider is dragged.
+    const size = [v.preset === 'auto', v.resolution, v.antialiasing, v.reflections].join();
+    if (size !== this.sizeKey) { this.sizeKey = size; this.dynamic = 1; this.resize(); }
+    this.settle = this.slowWindows = 0; this.samples = []; this.trim = null; this.rest = 0; this.patience = 6;
+  }
+
+  openSettings(open) {
+    if (open) this.settingsFrom = document.body.dataset.screen;
+    this.inSettings = open;
+    this.hud.screen(open ? 'settings' : this.settingsFrom);
+  }
+
+  /**
+   * Holds the frame rate. Each second it compares the average frame with the
+   * budget. Far too slow: Auto drops a quality level at once. Slightly too
+   * slow: shed a little more resolution than needed, so a splash still fits, and
+   * take it back if that did not help, to try again later.
+   * It never climbs back during a race, because hunting is itself a stutter.
+   */
+  #holdFrameRate(ms) {
+    const v = this.settings.values, auto = v.preset === 'auto';
+    if (document.hidden || this.paused || ms <= 0 || ms > 250 || (!v.steady && !auto)) return;
+    this.settle += ms;
+    if (this.settle < 600) return;
+    this.samples.push(ms);
+    if (this.settle < 1600) return;
+    const average = this.samples.reduce((x, y) => x + y, 0) / this.samples.length, { budget, trim } = this;
+    this.settle = 600; this.samples.length = 0;
+    if (this.rest > 0) this.rest--;
+    // Slightly slow must last two seconds, so one background hiccup costs nothing.
+    const far = average > budget * 1.3;
+    this.slowWindows = average > budget ? this.slowWindows + 1 : 0;
+    if (this.slowWindows < (far ? 1 : 2)) return;
+    this.slowWindows = this.settle = 0;
+    // No gain can mean that the processor is the limit, or just that a splash came at that moment, so look twice.
+    const noGain = trim && average > trim.average * 0.95;
+    if (noGain && !trim.again) { trim.again = true; return; }
+    const useless = noGain;
+    if (useless) { this.dynamic = trim.from; this.rest = this.patience; this.patience = Math.min(this.patience * 2, 60); }
+    this.trim = null;
+    if (auto && (far || useless || !v.steady || this.dynamic < 0.8) && this.settings.stepDown()) this.dynamic = 1;
+    else if (v.steady && !useless && !this.rest && this.dynamic > 0.5) {
+      this.trim = { average, from: this.dynamic };
+      this.dynamic = Math.max(this.dynamic * clamp(Math.sqrt((budget * 0.9) / average), 0.75, 0.92), 0.5);
+    }
+    if (this.dynamic !== this.drawn) this.resize();
+  }
+
+  /** Draws every model, material and level once while loading, so none of it hitches mid-race. */
+  #warmUp() {
+    const hidden = [], v = this.settings.values;
+    this.scene.traverse((o) => { if (o.isMesh) { hidden.push([o, o.frustumCulled, o.visible]); o.frustumCulled = false; o.visible = true; } });
+    for (const level of [0, 1, 2]) {
+      for (const r of this.racers) { r.setDetail(level === 0); r.setLevel(level); }
+      this.world.setTreeDetail(level);
+      this.water.setQuality(v.reflections, level ? v.water : 'low');
+      this.render(1 / 60);
+    }
+    for (const [o, culled, visible] of hidden) { o.frustumCulled = culled; o.visible = visible; }
+    for (const r of this.racers) r.level = -1;
+  }
+
+  #bindMenu() {
+    const $ = (id) => document.getElementById(id), row = $('bikes');
+    PRESETS.forEach((p, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.title = p.name; b.ariaLabel = `${p.name} colours`; b.ariaPressed = String(i === 0);
+      b.style.background = `linear-gradient(115deg, ${p.a} 0 58%, ${p.b} 58%)`;
+      b.onclick = () => { this.selected = i; [...row.children].forEach((c, k) => { c.ariaPressed = String(k === i); }); this.#paint(); };
+      row.append(b);
+    });
+    const riders = [...$('riders').children], show = () => riders.forEach((b) => { b.ariaPressed = String(b.dataset.sex === this.sex); });
+    for (const b of riders) b.onclick = () => { this.sex = b.dataset.sex; saveJson(RIDER_KEY, { sex: this.sex }); show(); this.#paint(); };
+    show();
+    for (const b of $('levels').children) b.onclick = () => { this.difficulty = DIFFICULTY[b.dataset.level]; [...$('levels').children].forEach((c) => { c.ariaPressed = String(c === b); }); };
+    $('start').onclick = () => this.startRace();
+    $('again').onclick = () => { if (this.net) this.lobby.again(); else this.startRace(); };
+    $('friends').onclick = () => { this.sound.start(); this.touch.start(); this.lobby.open({ bike: this.selected, sex: this.sex }); };
+    $('toMenu').onclick = $('quit').onclick = () => this.menu();
+    $('openSettings').onclick = $('pauseSettings').onclick = () => this.openSettings(true);
+    $('closeSettings').onclick = () => this.openSettings(false);
+    $('resume').onclick = () => { this.touch.start(); this.pause(false); };
+    $('touchPause').onclick = () => this.pause(true);
+    // Phones: stop when the app is hidden or the phone is turned upright.
+    const stop = () => { if (this.state === 'race' && !this.paused && !this.net) this.pause(true); };
+    document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
+    matchMedia('(orientation: portrait)').addEventListener('change', (e) => { if (e.matches && this.touch.active) stop(); });
+    addEventListener('blur', stop);
+  }
+
+  /** Link to the race server while playing with a friend, otherwise null. */
+  get net() { return this.lobby?.link || null; }
+
+  #paint() { this.everyone.forEach((r, i) => { const p = PRESETS[(this.selected + i) % PRESETS.length]; r.setPreset(i ? p : { ...p, sex: this.sex }, i === 0); }); }
+
+  /** Puts these racers on the water and hides the rest. */
+  #field(racers) {
+    this.racers = racers;
+    for (const r of this.everyone) r.model.group.visible = r.rider.visible = racers.includes(r);
+  }
+
+  #grid() {
+    this.#field(this.everyone);
+    this.everyone.forEach((r) => { r.slot = r.index; });
+    this.#paint();
+    // The player starts at the back so there is always someone to fight.
+    this.racers.forEach((r, i) => { const slot = i === 0 ? 7 : i - 1; r.reset(-9 - Math.floor(slot / 2) * 7, slot % 2 ? 4.2 : -4.2); });
+    this.drivers.forEach((d) => { d.lane = d.want = (d.seed - 3.5) * 2.4; });
+    this.#ready();
+  }
+
+  #ready() {
+    this.racing = false; this.away = false; this.raceTime = 0; this.order = [...this.racers]; this.finishers = [];
+    this.wet = 0; this.slow = this.slowTo = 1; this.camBack = 5.4; this.camHigh = 2.25; this.camBoost = this.camSide = this.camSpeed = 0;
+    this.boosts.reset(); this.cells.reset();
+  }
+
+  menu() { this.lobby.leave(); this.#grid(); this.state = 'menu'; this.paused = false; this.hud.screen('menu'); this.menuAngle = 2.5; }
+
+  startRace() {
+    this.sound.start();
+    this.touch.start();
+    this.lobby.leave();
+    this.#grid();
+    this.#countDown();
+  }
+
+  /** Lines up against other people. The server has already set the moment of the start. */
+  startOnline(riders, you) {
+    const { net } = this, mine = riders.find((r) => r.id === you), others = riders.filter((r) => r !== mine);
+    net.endRace(); net.racing = true;
+    this.time = this.viewTime = net.worldTime; this.accum = 0;
+    this.#field(this.everyone.slice(0, riders.length));
+    // Two riders with the same colours would be impossible to tell apart.
+    const taken = [];
+    for (const r of riders) { while (taken.includes(r.bike)) r.bike = (r.bike + 1) % PRESETS.length; taken.push(r.bike); }
+    [mine, ...others].forEach((r, i) => {
+      const racer = this.racers[i];
+      racer.setPreset({ ...PRESETS[r.bike], sex: r.sex }, i === 0);
+      racer.slot = 3 + r.slot; racer.puppet = null;
+      racer.reset(-9, r.slot ? -2.6 : 2.6);
+      if (i) net.addPuppet(racer, r.id);
+    });
+    this.#ready();
+    this.#countDown();
+  }
+
+  #countDown() {
+    this.state = 'countdown'; this.timer = 4.2; this.count = 4; this.paused = false;
+    this.hud.screen('race'); this.hud.count('');
+    this.camYaw = Math.atan2(this.player.Z.x, this.player.Z.z);
+    document.activeElement?.blur();
+  }
+
+  pause(on) {
+    if (this.state !== 'race' && this.state !== 'countdown') return;
+    // A race against people goes on; only the menu opens.
+    this.away = on; this.paused = on && !this.net;
+    this.touch.release();
+    this.hud.screen(on ? 'pause' : 'race');
+    if (this.sound.ctx && !this.net) on ? this.sound.ctx.suspend() : this.sound.ctx.resume();
+  }
+
+  frame(real) {
+    if (this.inSettings) { if (this.controls.hit('Escape')) this.openSettings(false); } else if (this.controls.hit('Escape', 'KeyP')) this.pause(!this.away);
+    if (this.controls.hit('KeyF')) this.settings.set('fps', !this.settings.values.fps);
+    if (this.controls.hit('KeyM')) this.sound.setMuted(!this.sound.muted);
+    if (this.controls.hit('KeyN')) this.sound.musicOn = !this.sound.musicOn;
+    if (this.controls.hit('KeyV')) this.hud.say(this.settings.nextLook(), 'info');
+    if (this.controls.hit('KeyC')) this.camMode = (this.camMode + 1) % 3;
+    if (this.state === 'menu' && document.body.dataset.screen === 'menu' && this.controls.hit('Enter')) this.startRace();
+    if (this.paused) this.controls.pressed.clear(); else this.simulate(real);
+    this.sound.songs.play(this.state !== 'menu' && !this.paused && this.sound.musicOn);
+    this.render(this.paused ? 0 : real * this.slow);
+  }
+
+  simulate(real) {
+    this.slowTo = Math.min(this.slowTo + real * 0.9, 1);
+    this.slow = damp(this.slow, this.slowTo, 14, real);
+    const { net } = this;
+    let dt = real * this.slow;
+    if (net?.racing) {
+      this.slow = 1;
+      // Follow the shared clock: small drifts are eased out, a long absence is skipped.
+      const behind = net.worldTime - this.time - this.accum - real;
+      if (Math.abs(behind) > 0.3) this.time += behind;
+      dt = Math.max(real + (Math.abs(behind) > 0.3 ? 0 : clamp(behind * 0.1, -0.003, 0.003)), 0);
+      if (this.state === 'countdown') this.timer = -net.raceClock; else this.raceTime = net.raceClock - dt;
+    }
+    this.#flow(dt);
+    const p = this.player, c = this.controls.read(real);
+    if (this.state === 'race') {
+      Object.assign(p.input, this.away ? { throttle: 0, brake: 0, steer: 0, boost: false } : c);
+      if (this.controls.hit('KeyQ', 'KeyJ')) this.#playerKick(1);
+      if (this.controls.hit('KeyE', 'KeyL')) this.#playerKick(-1);
+      if (this.controls.hit('Space', 'KeyK')) { const t = p.findTarget(this.racers, 0, 3.6); this.#playerKick(t ? Math.sign(t.pos.clone().sub(p.pos).dot(p.X)) || 1 : 1); }
+      if (this.controls.hit('KeyR') && p.riding) p.recover();
+    }
+    this.controls.pressed.clear();
+    if (this.racing) this.drivers.forEach((d) => { if (!this.racers.includes(d.racer) || d.racer.puppet) return; if (d.racer !== p || this.state === 'finished') d.update(dt, this.racers, p, this); });
+
+    this.accum += dt;
+    while (this.accum >= STEP) {
+      this.accum -= STEP;
+      this.time += STEP;
+      for (const r of this.racers) r.step(STEP);
+      resolveCollisions(this.racers, this);
+      if (net) for (const q of net.puppets.values()) q.afterCollisions();
+    }
+    // Everything on screen is drawn at this moment, between the last two physics steps.
+    this.viewTime = this.time - STEP + this.accum;
+    waveUniforms.uTime.value = this.viewTime;
+    this.world.update(this.viewTime, dt, this.focus);
+    this.cells.update(this.viewTime, dt, p, (c) => { if (this.state !== 'race') return; this.boosts.earn(c.lift ? 'skyCell' : 'cell'); this.sound.pickup(); });
+    this.boosts.update(dt);
+    for (const r of this.racers) r.update(dt, this.accum / STEP, this.racers);
+    this.#raceLogic();
+    net?.update(real);
+    this.#effects(dt);
+    this.hud.update(this);
+    if (this.sound.ctx) { this.sound.engine(p.speed, p.riding ? (this.state === 'countdown' ? c.throttle * 0.7 : p.input.throttle) : 0, p.wet, p.boosting); this.sound.music(this.state !== 'menu'); }
+    this.#camera(real, dt);
+  }
+
+  #playerKick(side) { if (this.player.tryKick(side)) this.sound.whoosh(); }
+
+  #flow(dt) {
+    if (this.state === 'countdown') {
+      this.timer -= dt;
+      const n = Math.ceil(this.timer);
+      if (n < this.count) {
+        this.count = n;
+        if (n > 0) { this.hud.count(String(n)); this.sound.beep(false); } else { this.hud.count('GO!'); this.sound.beep(true); this.state = 'race'; this.racing = true; }
+      }
+      // Hold the grid against the swell.
+      for (const r of this.racers) { r.vel.x *= 0.9; r.vel.z *= 0.9; }
+    } else if (this.state === 'race') this.raceTime += dt;
+    else if (this.state === 'finished') this.raceTime += dt;
+    else for (const r of this.racers) { r.vel.x *= 0.92; r.vel.z *= 0.92; }
+  }
+
+  #raceLogic() {
+    if (!this.racing) { this.order = [...this.racers].sort((a, b) => b.dist - a.dist); return; }
+    for (const r of this.racers) {
+      const lap = Math.max(Math.floor(r.dist / this.course.length) + 1, 1);
+      if (lap > r.lap) {
+        r.lap = lap;
+        if (lap > this.laps && !r.finished && !r.puppet) {
+          r.finished = this.raceTime; this.addFinisher(r);
+          if (r.isPlayer) { this.net?.finished(r.finished); this.#finish(); }
+        } else if (r.isPlayer && lap <= this.laps) this.hud.say(lap === this.laps ? 'Final lap' : `Lap ${lap}`, 'info');
+      }
+    }
+    const live = this.racers.filter((r) => !r.finished).sort((a, b) => b.dist - a.dist);
+    const before = this.order.indexOf(this.player);
+    this.order = [...this.finishers, ...live];
+    if (this.state === 'race' && this.raceTime > 6 && before > 0 && this.order[0] === this.player) this.hud.say('You take the lead', 'info');
+    if (this.state === 'finished') { this.resultClock = (this.resultClock || 0) + 1; if (this.resultClock % 30 === 0) this.hud.results(this); }
+  }
+
+  /** Finishing times decide, not the order in which the news arrives. */
+  addFinisher(r) { this.finishers.push(r); this.finishers.sort((a, b) => a.finished - b.finished); }
+
+  #finish() {
+    this.order = [...this.finishers, ...this.racers.filter((r) => !r.finished).sort((a, b) => b.dist - a.dist)];
+    this.state = 'finished'; this.menuAngle = 0;
+    this.hud.results(this); this.hud.screen('finished'); this.sound.ko();
+  }
+
+  #effects(dt) {
+    const p = this.player, cam = this.camera.position;
+    for (const e of this.events) {
+      this.boosts.onEvent(e);
+      const near = e.at ? clamp(1 - e.at.distanceTo(cam) / 60, 0, 1) : 1;
+      if (e.type === 'hit' || e.type === 'touch') {
+        if (e.seen) continue;
+        this.spray.burst(e.at, 0.2 + e.force * 0.3, e.target.vel);
+        if (near > 0) this.sound.hit(near);
+        if (e.racer === p) { this.shake = Math.max(this.shake, 0.2 + e.force * 0.3); navigator.vibrate?.(35); }
+        if (e.target === p) { this.shake = Math.max(this.shake, 0.6); this.flash = 0.22; navigator.vibrate?.(90); }
+      } else if (e.type === 'ko') {
+        if (e.racer === p) { this.slowTo = 0.4; this.hud.say(`${e.target.name} is in the water`, 'ko'); this.sound.ko(); } else if (e.target === p) { this.slowTo = 0.45; this.hud.say(e.racer ? `${e.racer.name} got you. Get even for extra boost` : 'Wipeout', 'bad'); }
+      } else if (e.type === 'bodySplash') {
+        this.spray.burst(e.at, e.power, e.racer.vel); this.water.sim.splash(e.at.x, e.at.z, 1, 0.5);
+        if (near > 0) this.sound.splash(e.power * near);
+      } else if (e.type === 'thud') {
+        if (near > 0) this.sound.hit(near * clamp(e.power / 12, 0.25, 1));
+        if (e.racer === p) { this.shake = Math.max(this.shake, clamp(e.power / 20, 0.15, 0.6)); navigator.vibrate?.(50); }
+      } else if (e.type === 'bump' || e.type === 'buoy') {
+        this.spray.burst(e.at, 0.2, e.racer.vel);
+        if (near > 0) this.sound.bump(clamp(e.power / 9, 0.2, 1) * near);
+        if (e.racer === p || e.target === p) this.shake = Math.max(this.shake, clamp(e.power / 22, 0, 0.5));
+      }
+    }
+    this.events.length = 0;
+    for (const r of this.racers) {
+      const d = r.view.distanceTo(cam);
+      // The player's own model is always at least standard. The slack stops a model on the edge from flickering.
+      let level = r === p ? 2 : 0;
+      MODEL_RANGE[this.settings.values.riders].forEach((limit, i) => { if (limit && d < limit + (r.level > i ? 1.5 : 0)) level = Math.max(level, i + 1); });
+      r.setLevel(level);
+      r.setDetail(d < this.detailRange + (r.near ? 3 : -3));
+      if (r.slam > 0) {
+        if (d < 160) { this.spray.burst(r.pos, r.slam, r.vel); this.water.sim.splash(r.pos.x, r.pos.z, 1.9, r.slam * 0.8); }
+        if (r === p) {
+          this.sound.splash(clamp(r.slam, 0.2, 1.2)); this.shake = Math.max(this.shake, r.slam * 0.3); this.wet = Math.min(this.wet + r.slam * 0.5, 1);
+          if (r.landedAir > 0.9 && this.state === 'race') this.boosts.earn('air', Math.round(r.landedAir * 13));
+        }
+        r.slam = 0;
+      }
+      if (d < 190) this.spray.trail(r, dt, r === p ? 1 : d < 45 ? 0.75 : 0.35);
+      // Riding through someone else's rooster tail wets the lens.
+      if (r !== p && r.speed > 12) { const lat = r.pos.clone().sub(p.pos), ahead = lat.dot(p.Z); if (ahead > 2 && ahead < 11 && Math.abs(lat.dot(p.X)) < 2) this.wet = Math.min(this.wet + dt * 1.6, 1); }
+    }
+    this.wet = Math.max(this.wet - dt * 0.42, 0);
+    this.flash = Math.max(this.flash - dt * 1.4, 0);
+    this.shake = damp(this.shake, 0, 5, dt);
+    this.spray.update(dt);
+  }
+
+  #camera(real, dt) {
+    const p = this.player, body = p.model.group.position, cam = this.camera, look = new V(), pos = new V();
+    let fov = 66;
+    if (this.state === 'menu' || this.state === 'finished') {
+      this.menuAngle += real * 0.14;
+      const a = this.menuAngle + Math.atan2(p.Z.x, p.Z.z), r = this.state === 'menu' ? 4.3 : 6.5;
+      pos.set(body.x + Math.sin(a) * r, body.y + 1.5, body.z + Math.cos(a) * r);
+      look.set(body.x, body.y + 0.75, body.z);
+      if (this.state === 'menu' && innerWidth > 900) { const side = new V().subVectors(look, pos).setY(0).normalize(); look.x += side.z * 1.15; look.z -= side.x * 1.15; }
+      fov = 48;
+      this.camPos.copy(pos); this.camLook.copy(look);
+    } else {
+      const fallen = p.state === 'fallen', anchor = fallen ? p.rider.center : body, forward = new V().setFromMatrixColumn(p.model.group.matrixWorld, 2);
+      // Speed, boost and kicks all ease in; nothing may move the camera in one frame.
+      const ease = (key, to, rate) => { this[key] = damp(this[key] || 0, to, rate, dt); return this[key]; };
+      const sp = ease('camSpeed', clamp(p.speed / 30, 0, 1.4), 6);
+      const drift = Math.atan2(lerp(forward.x, p.vel.x / 30, 0.25 * sp), lerp(forward.z, p.vel.z / 30, 0.25 * sp));
+      if (!fallen) this.camYaw += Math.atan2(Math.sin(drift - this.camYaw), Math.cos(drift - this.camYaw)) * (1 - Math.exp(-5.2 * dt));
+      const fx = Math.sin(this.camYaw), fz = Math.cos(this.camYaw), mode = [[5.4, 2.25, 1.15], [3.3, 1.75, 1.2], [8.5, 3.6, 1]][this.camMode];
+      const back = ease('camBack', mode[0], 7) + sp * 0.7 + ease('camBoost', p.boosting ? 0.7 : 0, 3.5), side = ease('camSide', p.kick ? -p.kick.side * 0.4 : 0, 5);
+      pos.set(anchor.x - fx * back + fz * side, anchor.y + ease('camHigh', mode[1], 7), anchor.z - fz * back - fx * side);
+      look.set(anchor.x + fx * 5, anchor.y + mode[2] - 0.25, anchor.z + fz * 5);
+      if (fallen) look.set(anchor.x, anchor.y + 0.4, anchor.z);
+      this.camPos.x = pos.x; this.camPos.z = pos.z;
+      this.camPos.y = damp(this.camPos.y, pos.y, 6, dt);
+      this.camLook.x = fallen ? damp(this.camLook.x, look.x, 8, dt) : look.x; this.camLook.z = fallen ? damp(this.camLook.z, look.z, 8, dt) : look.z;
+      this.camLook.y = damp(this.camLook.y, look.y, 7, dt);
+      fov = this.settings.values.fov + sp * 9 + (p.boosting ? 10 : 0);
+    }
+    const floor = Math.max(this.ocean.height(this.camPos.x, this.camPos.z, this.viewTime) + 0.6, this.terrain.heightAt(this.camPos.x, this.camPos.z) + 0.8);
+    cam.position.copy(this.camPos); cam.position.y = Math.max(cam.position.y, floor);
+    const s = this.settings.values.shake ? this.shake * 0.22 : 0, t = this.viewTime * 38;
+    cam.position.x += Math.sin(t) * s; cam.position.y += Math.sin(t * 1.3 + 1) * s; cam.position.z += Math.sin(t * 0.9 + 2) * s;
+    cam.up.set(0, 1, 0);
+    cam.lookAt(this.camLook);
+    if (this.state === 'race') cam.rotateZ(p.input.steer * 0.045 * clamp(p.speed / 20, 0, 1));
+    cam.fov = damp(cam.fov, fov, this.state === 'menu' ? 50 : 4, real);
+    cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    this.focus.copy(p.state === 'fallen' ? p.rider.center : body);
+  }
+
+  render(dt) {
+    wetTime.value = this.viewTime % 1000;
+    this.sky.update(this.viewTime, this.focus, this.camera);
+    this.renderer.shadowMap.needsUpdate = this.settings.values.shadows !== 'off' || !this.sky.sun.shadow.map;
+    this.water.update(this.renderer, this.camera, this.focus, this.racers, dt);
+    const u = this.post.uniforms, p = this.player;
+    u.uWet.value = this.state === 'race' && this.settings.values.droplets ? this.wet : 0;
+    u.uRush.value = this.state === 'race' && this.settings.values.rush ? damp(u.uRush.value, p.boosting ? 1 : clamp((p.speed - 24) / 40, 0, 0.3), 5, dt) : 0;
+    u.uFlash.value = this.flash; u.uTime.value = this.viewTime;
+    this.post.composer.render(dt);
+  }
+}
+
+// Let the loading message paint before the heavy setup starts.
+measureRefresh().then((refresh) => {
+  try { window.game = new Game(refresh); } catch (e) {
+    console.error(e);
+    document.body.dataset.screen = 'error';
+  }
+});

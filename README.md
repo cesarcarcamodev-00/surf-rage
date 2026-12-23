@@ -1,0 +1,131 @@
+# Surf Rage
+
+Water bike combat racing in the browser. Eight riders, three laps, kicking allowed.
+
+Open `index.html` in Chrome, Edge or Firefox to play. No server is needed.
+
+| Key | Action |
+| --- | --- |
+| W A S D or arrows | Ride |
+| Q / E | Kick left / right |
+| Space | Kick the nearest rival |
+| Shift | Boost (you have to earn it, see below) |
+| C | Change camera |
+| V | Change look |
+| R | Put the bike back on course |
+| M / N | Mute all / music only |
+| F | FPS counter |
+| Esc | Pause |
+
+Gamepads work too: triggers for throttle and brake, bumpers to kick, A to boost.
+
+## Riders and fights
+
+Pick a woman or a man on the menu; rivals are a mix.
+
+A kick only counts if the boot reaches the other rider. Where it lands matters: head hits hurt most, arms and legs least. Hits stun the rider and can tear a hand off the bars. At zero balance they fall, often clinging on for a moment first. Fast crashes between bikes and into obstacles also cost balance.
+
+## Earning boost
+
+| Move | Boost |
+| --- | --- |
+| Kick / knock-off | 12 / 32 |
+| Payback: knock off the last rival who hit you | 22 extra |
+| Dodge a rival's kick | 15 |
+| Pass a rival closely without touching | 9 |
+| Slipstream | 5 every 0.7 s |
+| Carve: hold a hard, sliding turn | 6 every 0.9 s |
+| Skim past a buoy | 7 |
+| Big air | 13 per second in the air |
+| Boost cell / sky cell above a ramp's landing | 16 / 26 |
+
+Different moves within five seconds build a combo worth up to double. The values are in `src/boost.js`.
+
+## Your own music
+
+1. Put songs in the `music` folder. MP3 and M4A play everywhere; OGG, WAV and FLAC depend on the browser.
+2. Run `npm run songs`. It writes `music/songs.js`, the list the game reads, because a web page cannot look inside a folder.
+3. Reload the page.
+
+On GitHub Pages step 2 is not needed: push the songs, or upload them into `music` on the GitHub website, and the list is refreshed when the site is published.
+
+Songs play in random order during races, and all of them play before any repeats. With an empty folder the built-in tune plays.
+`npm run build` and `npm start` also refresh the list. The race server reads the folder itself, so there step 2 is not needed.
+On a public site anyone can download the songs, so use music you are allowed to share. GitHub refuses files over 100 MB, or over 25 MB when uploaded on its website.
+
+## Publishing on GitHub Pages
+
+1. Put the project in a GitHub repository, on the `main` or `master` branch.
+2. In the repository, open Settings, then Pages, and set Source to **GitHub Actions**. This is needed once.
+3. Push. `.github/workflows/pages.yml` builds the game, lists the songs and publishes. The Actions tab shows progress and the address.
+
+If the first push came before step 2, open the Actions tab and run **Publish game** again. Racing a friend does not work from there, because it needs the race server.
+
+## Playing on a phone
+
+Host the folder on an https address (GitHub Pages works) and open it in the phone's browser, held sideways.
+
+- Hold **Go** to ride, and tilt the phone like a steering wheel to turn.
+- **Kick** hits the nearest rival and lights up when one is in reach. Hold **Boost** to use boost.
+- Settings has left and right buttons instead of tilt, and tilt sensitivity.
+
+Browsers only allow tilt on https pages. Elsewhere the steering buttons appear by themselves.
+On an iPhone, use Share, then Add to Home Screen, to play without the browser bars.
+
+## Racing a friend (prototype)
+
+Two players, on the same Wi-Fi or over the internet.
+
+### Same Wi-Fi
+
+1. Run `npm run friends` on the computer. If Windows asks, allow Node.js on private networks.
+2. Open the address it prints on both devices, and press **Race a friend** on each.
+3. The race starts by itself once both are in. **Race again** needs both players too.
+
+### Over the internet, from any PC
+
+1. Run `npm run pack`, then copy the folder `release/surf-rage-server` to the PC that will host.
+2. On that PC, install Node.js and cloudflared once. The commands are in the folder's `READ ME.txt`.
+3. Double-click `Start online.cmd` and share the link it shows. Both players open that link.
+
+This uses a free Cloudflare quick tunnel, meant for testing: anyone with the link can join, and the link changes on every start. The page is https, so phones can tilt to steer. After changing the game, pack and copy again. To host from this folder instead, use `npm run online`.
+
+If the link does not appear, the window says why. The tunnel uses TCP port 7844, because many networks block cloudflared's default (QUIC, over UDP). If a network blocks that port too, try another one, such as a phone hotspot.
+
+### Good to know
+
+The lobby can add delay (50, 100, 150 ms, or Rough with sudden stalls) to feel what an internet race would be like. The race shows the measured ping. Over Wi-Fi the page is not https, so phones steer with the buttons instead of tilting.
+
+Each device simulates its own bike, so steering never waits for the network. The other bike is predicted. The server decides whether a kick landed and what it cost. The race does not pause for anyone, and if a player leaves, the computer rides on for them.
+
+## Settings
+
+Open Settings from the menu or the pause screen. Choices are saved in the browser.
+
+- **Look**: Film sunset (low golden sun, the default), Film day (natural afternoon with haze) or Bright. In the film looks riders and bikes get wet from spray, landings and falls, and dry slowly.
+- **Auto** starts from what the graphics card looks capable of and steps down if frames are slow. It never steps up past High.
+- **Low, Medium, High** suit integrated graphics up to mid-range cards.
+- **Ultra, Extreme** are for dedicated cards: up to 8x antialiasing, 8K shadows with tree shadows, finer bike and rider models, full-size water mirror, four times the spray and three times the plants.
+- Resolution goes to 200%, which renders above native and scales down for a sharper picture. It is capped at about 34 megapixels.
+- **Hold 60 fps** (on by default) lowers resolution when a race runs under 60 fps, leaving a little room for splashes. If that does not help it undoes the change and tries again later. Turn it off to keep the exact resolution you chose.
+
+## Changing the game
+
+What is done, what is untested and what comes next is in `PROGRESS.md`.
+
+`npm install`, then `npm start` serves http://localhost:5173 and rebuilds on every reload.
+`npm run build` writes `dist/game.js`, which is what `index.html` loads.
+
+- `src/waves.js`: wave set shared by the ocean shader and the physics
+- `src/racer.js`: bike physics, kicks, collisions
+- `src/bodies.js`: sculpted men and women, swimwear, hair, skeletons
+- `src/rider.js`: riding and kick animation, hit reactions, ragdoll
+- `src/Helpers/PhysicsHelpers.js`: impulses and contacts between bikes
+- `src/looks.js`: colours, sun, haze and film grade of each look
+- `src/world.js`: course, islands, scenery, ramps
+- `src/touch.js`: phone controls
+- `src/songs.js`: plays the songs of the `music` folder; `server/songs.js` makes the list
+- `src/net/`: racing a friend: lobby, server link, prediction of the other bike, shared rules
+- `server/`: race server: serves the game, runs the shared clock, judges kicks
+- `src/ai.js`: rivals; difficulty values are in `src/main.js`
+- `src/settings.js`: graphics options and presets

@@ -1,0 +1,119 @@
+import { isTouchDevice } from './Helpers/DeviceHelpers.js';
+import { LOOKS } from './looks.js';
+import { loadJson, saveJson } from './Helpers/StorageHelpers.js';
+
+const KEY = 'surf-rage-settings';
+const TIERS = [['off', 'Off'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']];
+
+/** Graphics choices, weakest first. "medium" tiers are the look the game was designed around. */
+const GRAPHICS = {
+  resolution: { label: 'Resolution', values: [[50, '50%'], [65, '65%'], [75, '75%'], [85, '85%'], [100, '100% (native)'], [125, '125%'], [150, '150%'], [200, '200%']] },
+  antialiasing: { label: 'Antialiasing', values: [[0, 'Off'], [2, '2x'], [4, '4x'], [8, '8x']] },
+  reflections: { label: 'Water reflections', values: TIERS },
+  water: { label: 'Wave detail', values: TIERS.slice(1) },
+  riders: { label: 'Bikes and riders', values: TIERS.slice(1) },
+  shadows: { label: 'Shadows', values: TIERS },
+  spray: { label: 'Spray', values: TIERS.slice(1) },
+  scenery: { label: 'Plants and rocks', values: TIERS.slice(1) },
+};
+const TOGGLES = { bloom: 'Glow', droplets: 'Water on the lens', rush: 'Speed blur', shake: 'Camera shake', steady: 'Hold 60 fps', fps: 'FPS counter' };
+/** Phone only. */
+const TOUCH = { steering: { label: 'Steering', values: [['tilt', 'Tilt the phone'], ['buttons', 'Left and right buttons']] } };
+const RANGES = { fov: ['Field of view', 55, 95, '°'], volume: ['Volume', 0, 100, '%'], music: ['Music', 0, 100, '%'], tilt: ['Tilt for full turn', 12, 45, '°'] };
+
+const level = (resolution, antialiasing, reflections, water, riders, shadows, spray, scenery, bloom = true) =>
+  ({ resolution, antialiasing, reflections, water, riders, shadows, spray, scenery, bloom });
+const PRESETS = {
+  low: level(65, 0, 'low', 'low', 'low', 'low', 'low', 'low'),
+  medium: level(85, 2, 'medium', 'medium', 'medium', 'medium', 'medium', 'medium'),
+  high: level(100, 4, 'medium', 'medium', 'high', 'medium', 'medium', 'medium'),
+  ultra: level(100, 4, 'high', 'high', 'high', 'high', 'high', 'high'),
+  extreme: level(150, 8, 'ultra', 'ultra', 'ultra', 'ultra', 'ultra', 'ultra'),
+};
+/** Auto walks down this list until the game runs smoothly. */
+const AUTO = [PRESETS.high, PRESETS.medium, level(75, 2, 'low', 'medium', 'low', 'low', 'medium', 'medium'), PRESETS.low, level(50, 0, 'off', 'low', 'low', 'off', 'low', 'low', false)];
+const PRESET_NAMES = [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra'], ['extreme', 'Extreme']];
+const DEFAULTS = { preset: 'auto', look: 'sunset', ...PRESETS.medium, droplets: true, rush: true, shake: true, steady: true, fps: false, fov: 66, volume: 70, music: 100, steering: 'tilt', tilt: 24 };
+
+export class Settings {
+  constructor(integrated, onChange) {
+    this.onChange = onChange;
+    // Phones begin near the bottom so the first race is not a slideshow.
+    this.autoStart = isTouchDevice() ? 2 : integrated ? 1 : 0;
+    this.values = { ...DEFAULTS };
+    // Only accept values this version knows about.
+    const saved = loadJson(KEY);
+    for (const [k, { values }] of Object.entries({ ...GRAPHICS, ...TOUCH })) if (values.some(([v]) => v === saved[k])) this.values[k] = saved[k];
+    for (const k of Object.keys(TOGGLES)) if (typeof saved[k] === 'boolean') this.values[k] = saved[k];
+    for (const [k, [, min, max]] of Object.entries(RANGES)) if (saved[k] >= min && saved[k] <= max) this.values[k] = saved[k];
+    if (Object.hasOwn(LOOKS, saved.look)) this.values.look = saved.look;
+    this.values.preset = saved.preset === 'custom' || PRESET_NAMES.some(([v]) => v === saved.preset) ? saved.preset : 'auto';
+    this.#fill();
+    this.#build();
+    this.#show();
+  }
+
+  #fill() {
+    const { preset } = this.values;
+    if (preset === 'auto') { this.autoLevel = this.autoStart; Object.assign(this.values, AUTO[this.autoLevel]); } else if (PRESETS[preset]) Object.assign(this.values, PRESETS[preset]);
+  }
+
+  #commit() { saveJson(KEY, this.values); this.#show(); this.onChange(this.values); }
+
+  setPreset(name) { this.values.preset = name; this.#fill(); this.#commit(); }
+
+  set(key, value) {
+    this.values[key] = value;
+    if (key in GRAPHICS || key === 'bloom') this.values.preset = 'custom';
+    this.#commit();
+  }
+
+  /** Switches to the next look and returns its name. */
+  nextLook() {
+    const names = Object.keys(LOOKS), next = names[(names.indexOf(this.values.look) + 1) % names.length];
+    this.set('look', next);
+    return LOOKS[next][0];
+  }
+
+  /** Auto mode only: one step cheaper. Returns false when there is nothing left to give up. */
+  stepDown() {
+    if (this.values.preset !== 'auto' || this.autoLevel >= AUTO.length - 1) return false;
+    Object.assign(this.values, AUTO[++this.autoLevel]);
+    this.#show(); this.onChange(this.values);
+    return true;
+  }
+
+  #build() {
+    const el = (tag, props, ...children) => { const n = Object.assign(document.createElement(tag), props); n.append(...children); return n; };
+    this.inputs = {};
+    const presets = document.getElementById('presets');
+    for (const [name, label] of PRESET_NAMES) presets.append(el('button', { type: 'button', textContent: label, name, onclick: () => this.setPreset(name) }));
+    this.presetButtons = [...presets.children];
+    const looks = document.getElementById('looks');
+    for (const [name, [label]] of Object.entries(LOOKS)) looks.append(el('button', { type: 'button', textContent: label, name, onclick: () => this.set('look', name) }));
+    this.lookButtons = [...looks.children];
+    for (const [k, { label, values }] of Object.entries({ ...GRAPHICS, ...TOUCH })) {
+      const select = el('select', { onchange: () => this.set(k, values[select.selectedIndex][0]) }, ...values.map(([, text]) => el('option', { textContent: text })));
+      this.inputs[k] = () => { select.selectedIndex = values.findIndex(([v]) => v === this.values[k]); };
+      document.getElementById(k in TOUCH ? 'touchOptions' : 'graphics').append(el('label', {}, label, select));
+    }
+    const toggles = document.getElementById('toggles');
+    for (const [k, label] of Object.entries(TOGGLES)) {
+      const box = el('input', { type: 'checkbox', onchange: () => this.set(k, box.checked) });
+      this.inputs[k] = () => { box.checked = this.values[k]; };
+      toggles.append(el('label', {}, box, label));
+    }
+    const ranges = document.getElementById('ranges');
+    for (const [k, [label, min, max, unit]] of Object.entries(RANGES)) {
+      const out = el('output', {}), input = el('input', { type: 'range', min, max, oninput: () => this.set(k, Number(input.value)) });
+      this.inputs[k] = () => { input.value = this.values[k]; out.textContent = this.values[k] + unit; };
+      (k === 'tilt' ? document.getElementById('touchOptions') : ranges).append(el('label', {}, label, input, out));
+    }
+  }
+
+  #show() {
+    for (const sync of Object.values(this.inputs)) sync();
+    for (const b of this.lookButtons) b.ariaPressed = String(b.name === this.values.look);
+    for (const b of this.presetButtons) b.ariaPressed = String(b.name === this.values.preset);
+  }
+}

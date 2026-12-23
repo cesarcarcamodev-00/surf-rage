@@ -1,0 +1,21 @@
+{
+  "type": "module",
+  "name": "surf-rage",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Water bike combat racing in the browser",
+  "scripts": {
+    "build": "npm run songs && esbuild src/main.js --bundle --minify --format=iife --outfile=dist/game.js",
+    "friends": "npm run build && node server/server.js",
+    "online": "npm run build && node server/server.js --online",
+    "pack": "node server/pack.js",
+    "songs": "node server/songs.js",
+    "start": "npm run songs && esbuild src/main.js --bundle --sourcemap --format=iife --outfile=dist/game.js --servedir=. --serve=127.0.0.1:5173"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
+}

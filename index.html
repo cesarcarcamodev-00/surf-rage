@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#06202f">
+<title>Surf Rage</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body data-screen="loading">
+<canvas id="view"></canvas>
+
+<div id="hud">
+  <div class="place"><span id="pos">8</span><span id="posOf">th / 8</span></div>
+  <ol id="board"></ol>
+  <div class="stats"><div><small>Lap</small><b id="lap">1/3</b></div><div><small>Time</small><b id="time">0:00.00</b></div><div><small>Knocked off</small><b id="kos">0</b></div></div>
+  <canvas id="map" width="380" height="380"></canvas>
+  <div id="calls" aria-live="polite"></div>
+  <div id="warn"></div>
+  <div id="kickL" class="prompt"><kbd>Q</kbd>Kick</div>
+  <div id="kickR" class="prompt">Kick<kbd>E</kbd></div>
+  <div class="gauges">
+    <div class="speed"><span id="speed">0</span><small>km/h</small></div>
+    <div id="feed"></div>
+    <div class="row" id="boostRow"><small>Boost</small><div class="bar"><i id="boost"></i></div></div>
+    <div class="row" id="balanceRow"><small>Balance</small><div class="bar"><i id="balance"></i></div></div>
+  </div>
+</div>
+<div id="ping"></div>
+<div id="touch">
+  <button type="button" id="touchPause" aria-label="Pause"><i></i><i></i></button>
+  <div id="touchSteer" role="group" aria-label="Steering"><span class="l"><svg viewBox="0 0 24 24"><path d="M17 3 5 12l12 9z"/></svg></span><span class="r"><svg viewBox="0 0 24 24"><path d="m7 3 12 9-12 9z"/></svg></span></div>
+  <button type="button" id="touchKick">Kick</button>
+  <button type="button" id="touchBoost">Boost</button>
+  <button type="button" id="touchGo">Go</button>
+</div>
+<div id="rotate"><i></i>Turn your phone sideways</div>
+<div id="count"></div>
+
+<section id="menu">
+  <h1>Surf <br>Rage</h1>
+  <p>Eight water bikes, three laps, no rules. Kick your rivals into the sea and cross the line first.</p>
+  <p class="touch-help"><span class="tilt-help">Tilt the phone to steer.</span> Hold Go to ride. Kick hits the nearest rival. Hold Boost to spend what you earn.</p>
+  <div class="field"><h2>Your colours</h2><div id="bikes"></div></div>
+  <div class="pair"><div class="field"><h2>Your rider</h2><div id="riders" class="segments"><button type="button" data-sex="woman">Woman</button><button type="button" data-sex="man">Man</button></div></div>
+  <div class="field"><h2>Rivals</h2><div id="levels" class="segments"><button type="button" data-level="easy" aria-pressed="false">Easy</button><button type="button" data-level="normal" aria-pressed="true">Normal</button><button type="button" data-level="hard" aria-pressed="false">Hard</button></div></div></div>
+  <div class="actions"><button type="button" id="start" class="go">Start race</button><button type="button" id="friends" class="plain">Race a friend</button><button type="button" id="openSettings" class="plain">Settings</button></div>
+  <dl>
+    <div><dt><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></dt><dd>Ride</dd></div>
+    <div><dt><kbd>Q</kbd><kbd>E</kbd></dt><dd>Kick left, right</dd></div>
+    <div><dt><kbd>Space</kbd></dt><dd>Kick nearest</dd></div>
+    <div><dt><kbd>Shift</kbd></dt><dd>Boost</dd></div>
+    <div><dt><kbd>C</kbd><kbd>F</kbd></dt><dd>Camera, FPS</dd></div>
+    <div><dt><kbd>V</kbd></dt><dd>Change look</dd></div>
+    <div><dt><kbd>M</kbd><kbd>N</kbd></dt><dd>Sound, music</dd></div>
+  </dl>
+</section>
+
+<section id="settings" aria-labelledby="settingsTitle">
+  <h2 id="settingsTitle">Settings</h2>
+  <div class="touch-only"><h3>Phone controls</h3><div id="touchOptions"></div></div>
+  <div><h3>Look</h3><div id="looks" class="segments"></div><p class="hint">The film looks have natural colours, haze and a little grain.</p></div>
+  <div><h3>Quality</h3><div id="presets" class="segments"></div><p class="hint">Auto lowers quality until the race runs smoothly. Ultra and Extreme are for a dedicated graphics card.</p></div>
+  <div><h3>Graphics</h3><div id="graphics"></div></div>
+  <div><h3>Effects and display</h3><div id="toggles"></div></div>
+  <div><h3>Camera and sound</h3><div id="ranges"></div></div>
+  <button type="button" id="closeSettings" class="go">Done</button>
+</section>
+<div id="fps"><b id="fpsNow">–</b> fps <span id="fpsMore"></span></div>
+
+<section id="lobby" class="panel" aria-labelledby="lobbyTitle">
+  <h2 id="lobbyTitle">Race a friend</h2>
+  <p id="lobbyText" aria-live="polite"></p>
+  <ul id="lobbyLinks"></ul>
+  <div id="lobbyDelay"><h3>Added delay, for testing</h3><div id="delays" class="segments"><button type="button" data-delay="none">None</button><button type="button" data-delay="d50">50</button><button type="button" data-delay="d100">100</button><button type="button" data-delay="d150">150</button><button type="button" data-delay="rough">Rough</button></div><p class="hint">Milliseconds added to every reply, for both players. Rough adds sudden stalls, like a weak phone signal.</p></div>
+  <div class="actions"><button type="button" id="lobbyLeave" class="plain">Back to menu</button></div>
+</section>
+<section id="results" class="panel">
+  <h2 id="resultTitle"></h2><p id="resultSub"></p><ol id="resultList"></ol>
+  <div class="actions"><button type="button" id="again" class="go">Race again</button><button type="button" id="toMenu" class="plain">Menu</button></div>
+</section>
+<section id="paused" class="panel">
+  <h2>Paused</h2>
+  <h3>Ways to earn boost</h3>
+  <ul id="earn"><li>Kick rivals, and knock them off for more</li><li>Get even with whoever hit you last</li><li>Dodge a kick or pass a rival closely</li><li>Ride in a rival’s slipstream</li><li>Jump high, carve hard, skim past buoys</li><li>Collect glowing cells, on the water and in the air</li><li>Mix different moves quickly for up to double</li></ul>
+  <div class="actions"><button type="button" id="resume" class="go">Resume</button><button type="button" id="pauseSettings" class="plain">Settings</button><button type="button" id="quit" class="plain">Quit race</button></div>
+</section>
+<div id="loading">Filling the ocean…</div>
+<div id="error">Surf Rage needs WebGL 2. Turn on hardware acceleration in your browser settings, then reload.</div>
+<script src="music/songs.js"></script>
+<script src="dist/game.js"></script>
+</body>
+</html>
