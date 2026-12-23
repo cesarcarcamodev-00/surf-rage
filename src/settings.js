@@ -2,7 +2,7 @@ import { isTouchDevice } from './Helpers/DeviceHelpers.js';
 import { LOOKS } from './looks.js';
 import { loadJson, saveJson } from './Helpers/StorageHelpers.js';
 
-const KEY = 'surf-rage-settings', AUTO_KEY = 'surf-rage-auto';
+const KEY = 'surf-rage-settings', AUTO_KEY = 'surf-rage-auto', VERSION = 2;
 const TIERS = [['off', 'Off'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']];
 const DETAIL = [['lowest', 'Lowest'], ...TIERS.slice(1)];
 
@@ -20,7 +20,7 @@ const GRAPHICS = {
 const TOGGLES = { bloom: 'Glow', droplets: 'Water on the lens', rush: 'Speed blur', shake: 'Camera shake', steady: 'Hold 60 fps', calm: 'Limit to 30 fps', fps: 'FPS counter' };
 /** Phone only. */
 const TOUCH = {
-  steering: { label: 'Steering', values: [['tilt', 'Tilt the phone'], ['buttons', 'Left and right buttons']] },
+  steering: { label: 'Steering', values: [['buttons', 'Left and right buttons'], ['tilt', 'Tilt the phone']] },
   speed: { label: 'Speed', values: [['hold', 'Hold Go to ride'], ['auto', 'Rides by itself']] },
 };
 const RANGES = { fov: ['Field of view', 55, 95, '°'], volume: ['Volume', 0, 100, '%'], music: ['Music', 0, 100, '%'], tilt: ['Tilt for full turn', 12, 45, '°'] };
@@ -38,7 +38,7 @@ const PRESETS = {
 /** Auto walks down this list until the game runs smoothly. */
 const AUTO = [PRESETS.high, PRESETS.medium, level(75, 2, 'low', 'medium', 'low', 'low', 'medium', 'medium'), PRESETS.low, level(50, 0, 'off', 'low', 'low', 'off', 'low', 'low', false), PRESETS.lowest];
 const PRESET_NAMES = [['auto', 'Auto'], ['lowest', 'Lowest'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra'], ['extreme', 'Extreme']];
-const DEFAULTS = { preset: 'auto', look: 'sunset', ...PRESETS.medium, droplets: true, rush: true, shake: true, steady: true, calm: false, fps: false, fov: 66, volume: 70, music: 65, steering: 'tilt', speed: 'hold', tilt: 24 };
+const DEFAULTS = { preset: 'auto', look: 'sunset', ...PRESETS.medium, droplets: true, rush: true, shake: true, steady: true, calm: false, fps: false, fov: 66, volume: 70, music: 65, steering: 'buttons', speed: 'hold', tilt: 24 };
 
 export class Settings {
   constructor(integrated, onChange) {
@@ -51,6 +51,8 @@ export class Settings {
     this.values = { ...DEFAULTS };
     // Only accept values this version knows about.
     const saved = loadJson(KEY);
+    // Tilt used to be the default and was saved without being chosen.
+    if (saved.version !== VERSION) delete saved.steering;
     for (const [k, { values }] of Object.entries({ ...GRAPHICS, ...TOUCH })) if (values.some(([v]) => v === saved[k])) this.values[k] = saved[k];
     for (const k of Object.keys(TOGGLES)) if (typeof saved[k] === 'boolean') this.values[k] = saved[k];
     for (const [k, [, min, max]] of Object.entries(RANGES)) if (saved[k] >= min && saved[k] <= max) this.values[k] = saved[k];
@@ -66,7 +68,7 @@ export class Settings {
     if (preset === 'auto') { this.autoLevel = this.autoFound ?? this.autoStart; Object.assign(this.values, AUTO[this.autoLevel]); } else if (PRESETS[preset]) Object.assign(this.values, PRESETS[preset]);
   }
 
-  #commit() { saveJson(KEY, this.values); this.#show(); this.onChange(this.values); }
+  #commit() { saveJson(KEY, { ...this.values, version: VERSION }); this.#show(); this.onChange(this.values); }
 
   setPreset(name) { this.values.preset = name; this.autoFound = undefined; saveJson(AUTO_KEY, {}); this.#fill(); this.#commit(); }
 

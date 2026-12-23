@@ -109,7 +109,7 @@ body:is([data-screen=settings],[data-screen=menu]) #fps{left:auto;right:14px;tra
 #earn{padding-left:20px;font-size:15px;display:grid;gap:3px}
 
 /* Phone controls */
-#touch,#rotate,.touch-only,.touch-help{display:none}
+#touch,.touch-only,.touch-help{display:none}
 .touch{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
 .touch[data-screen=race] #touch,.touch .touch-only,.touch .touch-help{display:block}
 #touch{position:fixed;inset:0;pointer-events:none;--l:max(16px,env(safe-area-inset-left));--r:max(16px,env(safe-area-inset-right));--b:max(14px,env(safe-area-inset-bottom))}
@@ -163,9 +163,42 @@ body:is([data-screen=settings],[data-screen=menu]) #fps{left:auto;right:14px;tra
   #earn{grid-template-columns:1fr 1fr;gap:2px 26px;font-size:14px}
   #resultList{margin:8px 0}#resultList li{padding:3px 10px;font-size:14px}.actions{margin-top:12px}
 }
-@media (orientation:portrait){.touch #rotate{display:grid;position:fixed;inset:0;z-index:20;place-content:center;justify-items:center;gap:26px;background:#0b6fa8;font:italic 900 24px/1.3 var(--display);text-align:center;padding:30px}
-  #rotate i{width:64px;height:112px;border:6px solid #fff;border-radius:14px;animation:turn 2.4s infinite ease-in-out}
-  @keyframes turn{0%,25%{transform:none}60%,100%{transform:rotate(-90deg)}}}
+/* Phone held upright: steering under the left thumb, everything else under the right one. */
+@media (orientation:portrait){
+  .touch{--top:max(10px,env(safe-area-inset-top))}
+  .touch #touchPause{top:var(--top)}
+  .touch .place{top:calc(var(--top) - 4px)}
+  .touch .stats{top:calc(var(--top) + 62px);left:18px;gap:14px}
+  .touch #map{top:calc(var(--top) + 56px);right:12px;width:96px;height:96px}
+  .touch #fps{top:var(--top)}.touch #ping{top:calc(var(--top) + 30px)}
+  .touch #calls{top:24%}
+  #touchSteer span{width:clamp(66px,22vw,96px);height:116px}
+  body.touch[data-screen] #touchGo{width:116px;height:116px}
+  body.touch[data-screen] #touchKick{left:auto;right:calc(var(--r) + 100px);bottom:calc(var(--b) + 128px);width:86px;height:86px;font-size:21px!important}
+  body.touch[data-screen] #touchBoost{left:auto;right:var(--r);bottom:calc(var(--b) + 126px);width:92px;height:92px;font-size:19px}
+  body.touch[data-screen].autogo #touchBoost{bottom:var(--b);width:116px;height:116px;font-size:27px}
+  body.touch[data-screen] #touchBrake{left:auto;right:calc(var(--r) + 8px);bottom:calc(var(--b) + 128px);width:80px;height:80px}
+  .touch .gauges{left:max(16px,env(safe-area-inset-left));transform:none;width:min(170px,calc(100vw - 240px));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 128px)}
+  .touch.tilt .gauges{bottom:max(14px,env(safe-area-inset-bottom))}
+  .touch .speed{justify-content:flex-start}.touch #feed{justify-items:start}
+  .touch .row{grid-template-columns:1fr;gap:2px}
+  .touch #menu{inset:0;width:100%;justify-content:flex-start;gap:14px;padding:calc(var(--top) + 14px) 20px max(20px,env(safe-area-inset-bottom));background:linear-gradient(0deg,rgba(3,38,66,.92),rgba(3,46,76,.8) 38%,transparent 56%)}
+  .touch #menu>p:not(.touch-help){display:none}.touch #menu p{font-size:15px;max-width:none}
+  /* The title stays on top and the choices at the bottom, so the bike shows in between. */
+  .touch #menu h1{font-size:clamp(46px,16vw,76px);margin-bottom:auto}
+  .touch #bikes{flex-wrap:nowrap;gap:7px}.touch #bikes button{flex:1;width:auto;min-width:0;max-width:46px;height:40px}
+  .touch #menu .pair{gap:12px 14px}.touch #menu .segments button{padding:10px;font-size:15px}
+  .touch .panel{padding:22px}.touch .panel .actions{flex-wrap:wrap;gap:8px 4px}.touch .panel .plain{padding:12px 10px}
+  .touch #touchOptions label{grid-template-columns:104px minmax(0,1fr) auto}.touch #touchOptions select{min-width:0;width:100%}
+  .touch #menu .actions{gap:4px;justify-content:space-between}
+  .touch #menu .go{padding:18px 20px;font-size:20px}.touch #menu .plain{padding:12px 8px}.touch #menu .actions button{white-space:nowrap}
+}
+
+@media (orientation:portrait) and (max-width:372px){
+  .touch #menu{padding-left:16px;padding-right:16px}.touch #menu .pair{gap:12px 10px}.touch #menu .segments button{padding:10px 8px;font-size:14px}
+  .touch #menu .go{padding:18px 14px;font-size:18px}.touch #menu .plain{padding:12px 5px;font-size:15px}
+}
+@media (orientation:portrait) and (max-height:680px){.touch #menu .touch-help{display:none}}
 
 /* Separate layers: a ticking clock must not repaint the whole race display. */
 .place,.stats,.gauges,#board,#map,#calls,#fps{contain:layout style;will-change:transform}

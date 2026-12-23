@@ -1,5 +1,5 @@
 import { clamp } from './Helpers/MathHelpers.js';
-import { enterLandscape, isTouchDevice, rollFromOrientation, screenAngle } from './Helpers/DeviceHelpers.js';
+import { enterFullscreen, isTouchDevice, rollFromOrientation, screenAngle } from './Helpers/DeviceHelpers.js';
 
 const $ = (id) => document.getElementById(id);
 const DEAD_ZONE = 1.5;
@@ -74,7 +74,7 @@ export class TouchControls {
     const wantsTilt = this.settings.values.steering === 'tilt';
     // Ask for the sensor first; iPhones reject the request once the tap has been used up.
     const permission = wantsTilt && !this.listening ? this.#listen() : null;
-    enterLandscape();
+    enterFullscreen(wantsTilt);
     await permission;
     this.sync();
   }

@@ -10,12 +10,12 @@ export function rollFromOrientation(beta, gamma, screenAngle) {
 
 export const screenAngle = () => screen.orientation?.angle ?? window.orientation ?? 0;
 
-/** Full screen and landscape where the browser allows it (iPhones do not). */
-export async function enterLandscape() {
+/** Full screen where the browser allows it (iPhones do not). `hold` keeps the picture from flipping while the phone is tilted. */
+export async function enterFullscreen(hold) {
   try {
     await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
-    await screen.orientation?.lock?.('landscape');
-  } catch { /* The "turn your phone" message covers this case. */ }
+    if (hold) await screen.orientation?.lock?.(innerHeight > innerWidth ? 'portrait' : 'landscape'); else screen.orientation?.unlock?.();
+  } catch { /* The game also works in a normal page. */ }
 }
 
 /** Milliseconds between screen refreshes, timed while the page is idle. Falls back to 60 Hz when it cannot be measured. */

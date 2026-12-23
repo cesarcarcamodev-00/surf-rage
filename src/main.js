@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Driver } from './ai.js';
 import { Sound } from './audio.js';
 import { BoostCells, BoostMeter } from './boost.js';
+import { uprightFov, uprightness } from './Helpers/CameraHelpers.js';
 import { isTouchDevice, measureRefresh } from './Helpers/DeviceHelpers.js';
 import { clamp, damp, lerp } from './Helpers/MathHelpers.js';
 import { loadJson, saveJson } from './Helpers/StorageHelpers.js';
@@ -222,10 +223,10 @@ class Game {
     $('closeSettings').onclick = () => this.openSettings(false);
     $('resume').onclick = () => { this.touch.start(); this.pause(false); };
     $('touchPause').onclick = () => this.pause(true);
-    // Phones: stop when the app is hidden or the phone is turned upright.
+    // Phones: stop when the app is hidden, or turned so that the buttons move away from the thumbs.
     const stop = () => { if (this.state === 'race' && !this.paused && !this.net) this.pause(true); };
     document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
-    matchMedia('(orientation: portrait)').addEventListener('change', (e) => { if (e.matches && this.touch.active) stop(); });
+    matchMedia('(orientation: portrait)').addEventListener('change', () => { if (this.touch.active) stop(); });
     addEventListener('blur', stop);
   }
 
@@ -465,14 +466,16 @@ class Game {
   }
 
   #camera(real, dt) {
-    const p = this.player, body = p.model.group.position, cam = this.camera, look = new V(), pos = new V();
+    const p = this.player, body = p.model.group.position, cam = this.camera, look = new V(), pos = new V(), upright = uprightness(cam.aspect);
     let fov = 66;
     if (this.state === 'menu' || this.state === 'finished') {
       this.menuAngle += real * 0.14;
-      const a = this.menuAngle + Math.atan2(p.Z.x, p.Z.z), r = this.state === 'menu' ? 4.3 : 6.5;
+      const a = this.menuAngle + Math.atan2(p.Z.x, p.Z.z), r = (this.state === 'menu' ? 4.3 : 6.5) * (1 + 0.45 * upright);
       pos.set(body.x + Math.sin(a) * r, body.y + 1.5, body.z + Math.cos(a) * r);
       look.set(body.x, body.y + 0.75, body.z);
       if (this.state === 'menu' && innerWidth > 900) { const side = new V().subVectors(look, pos).setY(0).normalize(); look.x += side.z * 1.15; look.z -= side.x * 1.15; }
+      // The menu covers the lower part of an upright screen.
+      if (this.state === 'menu') look.y -= 0.7 * upright;
       fov = 48;
       this.camPos.copy(pos); this.camLook.copy(look);
     } else {
@@ -483,9 +486,9 @@ class Game {
       const drift = Math.atan2(lerp(forward.x, p.vel.x / 30, 0.25 * sp), lerp(forward.z, p.vel.z / 30, 0.25 * sp));
       if (!fallen) this.camYaw += Math.atan2(Math.sin(drift - this.camYaw), Math.cos(drift - this.camYaw)) * (1 - Math.exp(-5.2 * dt));
       const fx = Math.sin(this.camYaw), fz = Math.cos(this.camYaw), mode = [[5.4, 2.25, 1.15], [3.3, 1.75, 1.2], [8.5, 3.6, 1]][this.camMode];
-      const back = ease('camBack', mode[0], 7) + sp * 0.7 + ease('camBoost', p.boosting ? 0.7 : 0, 3.5), side = ease('camSide', p.kick ? -p.kick.side * 0.4 : 0, 5);
-      pos.set(anchor.x - fx * back + fz * side, anchor.y + ease('camHigh', mode[1], 7), anchor.z - fz * back - fx * side);
-      look.set(anchor.x + fx * 5, anchor.y + mode[2] - 0.25, anchor.z + fz * 5);
+      const back = ease('camBack', mode[0] * (1 + 0.18 * upright), 7) + sp * 0.7 + ease('camBoost', p.boosting ? 0.7 : 0, 3.5), side = ease('camSide', p.kick ? -p.kick.side * 0.4 : 0, 5);
+      pos.set(anchor.x - fx * back + fz * side, anchor.y + ease('camHigh', mode[1] * (1 + 0.25 * upright), 7), anchor.z - fz * back - fx * side);
+      look.set(anchor.x + fx * 5, anchor.y + mode[2] - 0.25 - 0.3 * upright, anchor.z + fz * 5);
       if (fallen) look.set(anchor.x, anchor.y + 0.4, anchor.z);
       this.camPos.x = pos.x; this.camPos.z = pos.z;
       this.camPos.y = damp(this.camPos.y, pos.y, 6, dt);
@@ -500,7 +503,7 @@ class Game {
     cam.up.set(0, 1, 0);
     cam.lookAt(this.camLook);
     if (this.state === 'race') cam.rotateZ(p.input.steer * 0.045 * clamp(p.speed / 20, 0, 1));
-    cam.fov = damp(cam.fov, fov, this.state === 'menu' ? 50 : 4, real);
+    cam.fov = damp(cam.fov, uprightFov(fov, upright), this.state === 'menu' ? 50 : 4, real);
     cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     this.focus.copy(p.state === 'fallen' ? p.rider.center : body);
   }
