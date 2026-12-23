@@ -3,7 +3,8 @@ import { Driver } from './ai.js';
 import { Sound } from './audio.js';
 import { BoostCells, BoostMeter } from './boost.js';
 import { uprightFov, uprightness } from './Helpers/CameraHelpers.js';
-import { isTouchDevice, measureRefresh } from './Helpers/DeviceHelpers.js';
+import { measureRefresh } from './Helpers/DeviceHelpers.js';
+import { frameTime, shortestFrame } from './Helpers/FrameHelpers.js';
 import { clamp, damp, lerp } from './Helpers/MathHelpers.js';
 import { loadJson, saveJson } from './Helpers/StorageHelpers.js';
 import { Hud } from './hud.js';
@@ -42,7 +43,7 @@ class Game {
   /** refresh: milliseconds between screen refreshes. */
   constructor(refresh) {
     // 60 fps is the goal, or the screen's own rate when that is lower.
-    this.refresh = clamp(refresh, 1000 / 60, 1000 / 48); this.budget = this.refresh * 1.06;
+    this.refresh = refresh;
     this.view = new THREE.Frustum(); this.viewMatrix = new THREE.Matrix4(); this.around = new THREE.Sphere(new V(), 12);
     const canvas = document.getElementById('view');
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -133,9 +134,9 @@ class Game {
     this.spray.setAmount(v.spray);
     this.touch.sync();
     this.sky.setStill(v.scenery === 'lowest' || v.scenery === 'low');
-    // Phones with a 120 Hz screen would work twice as hard, get hot and slow down. The limits sit just under a multiple of the screen's rate.
-    this.wait = v.calm ? 29 : isTouchDevice() ? 10 : 0;
-    this.budget = (v.calm ? 1000 / 30 : this.refresh) * 1.06;
+    this.wait = shortestFrame(v.limit);
+    // Never aim for more than 60, even without a limit on a faster screen.
+    this.budget = Math.max(frameTime(v.limit, this.refresh), clamp(this.refresh, 1000 / 60, 1000 / 48)) * 1.06;
     this.detailRange = Math.max(DETAIL_RANGE[v.shadows], DETAIL_RANGE[v.reflections]);
     this.post.composer.passes[1].enabled = v.bloom;
     this.sound.setLevels(v.volume / 100, v.music / 100);

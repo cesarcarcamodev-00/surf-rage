@@ -17,7 +17,8 @@ const GRAPHICS = {
   spray: { label: 'Spray', values: DETAIL },
   scenery: { label: 'Plants and rocks', values: DETAIL },
 };
-const TOGGLES = { bloom: 'Glow', droplets: 'Water on the lens', rush: 'Speed blur', shake: 'Camera shake', steady: 'Hold 60 fps', calm: 'Limit to 30 fps', fps: 'FPS counter' };
+const TOGGLES = { bloom: 'Glow', droplets: 'Water on the lens', rush: 'Speed blur', shake: 'Camera shake', steady: 'Hold frame rate', fps: 'FPS counter' };
+const DISPLAY = { limit: { label: 'Frame limit', values: [[0, 'No limit'], [60, '60 fps'], [40, '40 fps'], [30, '30 fps']] } };
 /** Phone only. */
 const TOUCH = {
   steering: { label: 'Steering', values: [['buttons', 'Left and right buttons'], ['tilt', 'Tilt the phone']] },
@@ -38,7 +39,7 @@ const PRESETS = {
 /** Auto walks down this list until the game runs smoothly. */
 const AUTO = [PRESETS.high, PRESETS.medium, level(75, 2, 'low', 'medium', 'low', 'low', 'medium', 'medium'), PRESETS.low, level(50, 0, 'off', 'low', 'low', 'off', 'low', 'low', false), PRESETS.lowest];
 const PRESET_NAMES = [['auto', 'Auto'], ['lowest', 'Lowest'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra'], ['extreme', 'Extreme']];
-const DEFAULTS = { preset: 'auto', look: 'sunset', ...PRESETS.medium, droplets: true, rush: true, shake: true, steady: true, calm: false, fps: false, fov: 66, volume: 70, music: 65, steering: 'buttons', speed: 'hold', tilt: 24 };
+const DEFAULTS = { preset: 'auto', look: 'sunset', ...PRESETS.medium, droplets: true, rush: true, shake: true, steady: true, limit: 0, fps: false, fov: 66, volume: 70, music: 65, steering: 'buttons', speed: 'hold', tilt: 24 };
 
 export class Settings {
   constructor(integrated, onChange) {
@@ -48,12 +49,15 @@ export class Settings {
     // Begin where Auto ended up last time, so only the first race has to find out.
     const found = loadJson(AUTO_KEY).level;
     if (Number.isInteger(found) && found > this.autoStart && found < AUTO.length) this.autoFound = found;
-    this.values = { ...DEFAULTS };
+    // A phone with a 120 Hz screen would work twice as hard, get hot and slow down.
+    this.values = { ...DEFAULTS, limit: isTouchDevice() ? 60 : 0 };
     // Only accept values this version knows about.
     const saved = loadJson(KEY);
     // Tilt used to be the default and was saved without being chosen.
     if (saved.version !== VERSION) delete saved.steering;
-    for (const [k, { values }] of Object.entries({ ...GRAPHICS, ...TOUCH })) if (values.some(([v]) => v === saved[k])) this.values[k] = saved[k];
+    // The limit used to be a switch for 30.
+    if (saved.calm) saved.limit ??= 30;
+    for (const [k, { values }] of Object.entries({ ...GRAPHICS, ...DISPLAY, ...TOUCH })) if (values.some(([v]) => v === saved[k])) this.values[k] = saved[k];
     for (const k of Object.keys(TOGGLES)) if (typeof saved[k] === 'boolean') this.values[k] = saved[k];
     for (const [k, [, min, max]] of Object.entries(RANGES)) if (saved[k] >= min && saved[k] <= max) this.values[k] = saved[k];
     if (Object.hasOwn(LOOKS, saved.look)) this.values.look = saved.look;
@@ -103,10 +107,10 @@ export class Settings {
     const looks = document.getElementById('looks');
     for (const [name, [label]] of Object.entries(LOOKS)) looks.append(el('button', { type: 'button', textContent: label, name, onclick: () => this.set('look', name) }));
     this.lookButtons = [...looks.children];
-    for (const [k, { label, values }] of Object.entries({ ...GRAPHICS, ...TOUCH })) {
+    for (const [k, { label, values }] of Object.entries({ ...GRAPHICS, ...DISPLAY, ...TOUCH })) {
       const select = el('select', { onchange: () => this.set(k, values[select.selectedIndex][0]) }, ...values.map(([, text]) => el('option', { textContent: text })));
       this.inputs[k] = () => { select.selectedIndex = values.findIndex(([v]) => v === this.values[k]); };
-      document.getElementById(k in TOUCH ? 'touchOptions' : 'graphics').append(el('label', {}, label, select));
+      document.getElementById(k in TOUCH ? 'touchOptions' : k in DISPLAY ? 'display' : 'graphics').append(el('label', {}, label, select));
     }
     const toggles = document.getElementById('toggles');
     for (const [k, label] of Object.entries(TOGGLES)) {
