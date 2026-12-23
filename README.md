@@ -39,7 +39,7 @@ Easy rivals wait for you, never dodge, and forgive bad timing. Normal rivals wai
 
 ## Staying on course
 
-Passing the cones by a few metres is a strike, and staying out there adds another every 2.5 seconds. The third puts you back where you last left the track, and the count starts again. Progress made outside is lost, so cutting a corner does not pay; **R** also returns you to that spot. Being kicked out gives you two seconds to get back. Computer rivals have no strikes: they follow the track. The values are in `STRIKES` in `src/racer.js`.
+Swinging wide past the cones is fine for a moment. After a second off the track a small curve appears and runs down; get back within its 3 seconds, or you are put back where you left. The time returns while you ride on the track. Coming back more than 30 m further along than you rode is a shortcut, and puts you back as well. **R** also returns you to where you left. The clock waits two seconds after a kick. Computer rivals are exempt: they follow the track. The values are in `OFF_COURSE` in `src/racer.js`.
 
 ## Earning boost
 

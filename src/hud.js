@@ -1,6 +1,5 @@
 import { Vector3 } from 'three';
 import { DRIFT, driftCharge, driftStage, gradeKick } from './skills.js';
-import { STRIKES } from './racer.js';
 import { toScreen } from './Helpers/CameraHelpers.js';
 import { formatTime } from './Helpers/MathHelpers.js';
 import { ordinalEnding, t } from './i18n.js';
@@ -65,10 +64,11 @@ export class Hud {
     this.#bar('boost', p.boost); this.#bar('balance', p.balance);
     $('balanceRow').classList.toggle('danger', p.balance < 40);
     this.#set('kos', String(p.kos));
-    const warn = game.state !== 'race' ? '' : p.state === 'fallen' ? 'Climbing back on' : p.wrongWay ? 'Wrong way' : p.out ? 'Off course' : '';
+    const warn = game.state !== 'race' ? '' : p.state === 'fallen' ? 'Climbing back on' : p.wrongWay ? 'Wrong way' : '';
     this.#set('warn', t(warn));
-    // One mark for each strike, only while off course.
-    this.#set('strikes', warn === 'Off course' ? '●'.repeat(p.strikes) + '○'.repeat(STRIKES.most - p.strikes) : '');
+    const remaining = p.offCourseLeft, off = $('offCourse');
+    off.classList.toggle('on', remaining !== null && !warn);
+    if (remaining !== null) { off.classList.toggle('late', remaining < 1 / 3); $('offCourseFill').style.strokeDashoffset = (1 - remaining).toFixed(3); }
     const left = game.state === 'race' && p.riding && p.findTarget(game.racers, 1), right = game.state === 'race' && p.riding && p.findTarget(game.racers, -1);
     // Gold: level with the rival, so a kick now is perfect. Red: a rival is about to kick, so kick back.
     const level = (rival) => !!rival && gradeKick(rival.pos.clone().sub(p.pos).dot(p.Z)) === 'perfect';

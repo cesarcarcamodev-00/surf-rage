@@ -27,7 +27,7 @@ The project is on GitHub (`cesarcarcamodev-00/surf-rage`); every push to `main` 
 - Phone controls: Go, Kick, Boost, and tilt or button steering
 - Spanish: texts in `src/es.js`, chosen on the menu or in the settings
 - Races for two to four people (prototype): lobby with a Ready button, shared clock, prediction of the other bikes, kicks judged by the server, rematch, computer takeover when a player leaves, added delay for testing
-- Three strikes for leaving the track, solo and online (`STRIKES` in `src/racer.js`); each device counts its own
+- Leaving the track: a short countdown and a shortcut check, solo and online (`OFF_COURSE` in `src/racer.js`); each device judges its own rider
 - Tracks with real corners for drifting, written as corners with a radius (`roundCorners` in `src/Helpers/TrackHelpers.js`)
 - Nicknames, typed in the lobby and shown above every bike in online races (`Hud.setTags` in `src/hud.js`)
 - Online hosting through a Cloudflare quick tunnel, and `npm run pack` for a folder that runs on any PC

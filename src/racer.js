@@ -22,10 +22,11 @@ const _r = new V(), _p = new V(), _v = new V(), _f = new V(), _t = new V(), _n =
 
 /**
  * Leaving the track. Past the cones by `margin` metres is off course; back between them is on it again.
- * After `grace` seconds that is a strike, and one more every `again` seconds out there. The last of `most` puts the bike back.
- * Nobody gets a strike within `shoved` seconds of being kicked or thrown off.
+ * The first `free` seconds show nothing, then `limit` seconds run down before the bike is put back. On the track that time returns.
+ * Coming back `skip` metres further along the lap than the bike rode out there is a shortcut, which puts it back at once.
+ * The clock stands still for `shoved` seconds after being kicked or thrown off.
  */
-export const STRIKES = { most: 3, margin: 3, grace: 0.5, again: 2.5, shoved: 2 };
+export const OFF_COURSE = { margin: 5, free: 1, limit: 3, skip: 30, shoved: 2 };
 
 export class Racer {
   constructor(index, scene, world) {
@@ -67,7 +68,7 @@ export class Racer {
 
   reset(s, lane) {
     this.place(s, lane);
-    Object.assign(this, { dist: s, lap: 1, balance: 100, boost: this.isPlayer ? 25 : 45, state: 'ride', timer: 0, kick: null, kickCooldown: 0, airTime: 0, wet: 1, finished: 0, offTime: 0, stuck: 0, protect: 0, kos: 0, upside: 0, slam: 0, sore: 0, boosting: false, lateral: 0, power: 1, invuln: 0, stun: 0, attack: null, drift: { held: 0, side: 0 }, burst: 0, out: null, strikes: 0, shoved: 0 });
+    Object.assign(this, { dist: s, lap: 1, balance: 100, boost: this.isPlayer ? 25 : 45, state: 'ride', timer: 0, kick: null, kickCooldown: 0, airTime: 0, wet: 1, finished: 0, offTime: 0, stuck: 0, protect: 0, kos: 0, upside: 0, slam: 0, sore: 0, boosting: false, lateral: 0, power: 1, invuln: 0, stun: 0, attack: null, drift: { held: 0, side: 0 }, burst: 0, out: null, away: 0, shoved: 0 });
     this.rider.recover();
     this.input.throttle = this.input.brake = this.input.steer = 0;
   }
@@ -279,7 +280,7 @@ export class Racer {
     this.stuck = crawling ? this.stuck + dt : 0;
     this.offTime = near.distance > 80 ? this.offTime + dt : 0;
     if (!this.puppet && (this.offTime > 2.5 || (this.stuck > (this.isPlayer ? 6 : 3) && (this.grounded > 0 || !this.isPlayer)))) this.recover();
-    if (this.isPlayer) this.#updateStrikes(dt, near);
+    if (this.isPlayer) this.#updateOffCourse(dt, near);
     if (this.upside > 1.2 && this.riding && !this.puppet) this.knockOff(new V(0, 1.2, 0), null);
 
     // Smooth state between physics ticks.
@@ -323,24 +324,33 @@ export class Racer {
     this.#updateWake(dt);
   }
 
-  /** Counts the times the player leaves the track. `out` remembers where they left it, so cutting a corner gains nothing. */
-  #updateStrikes(dt, { index, distance }) {
-    this.shoved = this.riding ? Math.max(this.shoved - dt, 0) : STRIKES.shoved;
-    if (!this.world.racing || this.finished || distance < CONES) { this.out = null; return; }
-    if (!this.out) {
-      if (distance < CONES + STRIKES.margin) return;
-      const { points, tangents } = this.world.course, c = points[index], tan = tangents[index];
-      this.out = { dist: this.dist, side: Math.sign((this.pos.x - c.x) * tan.z - (this.pos.z - c.z) * tan.x) || 1, left: STRIKES.grace };
+  /** `out` remembers where the player left the track and how far they rode since, `away` the seconds spent out there. */
+  #updateOffCourse(dt, { index, distance }) {
+    this.shoved = this.riding ? Math.max(this.shoved - dt, 0) : OFF_COURSE.shoved;
+    if (!this.world.racing || this.finished) { this.out = null; this.away = 0; return; }
+    if (this.out && distance < CONES) {
+      const { dist, path } = this.out;
+      if (this.dist - dist - path > OFF_COURSE.skip) { this.#putBack(true); return; }
+      this.out = null;
     }
+    if (!this.out && distance > CONES + OFF_COURSE.margin) {
+      const { points, tangents } = this.world.course, c = points[index], tan = tangents[index];
+      this.out = { dist: this.dist, path: 0, side: Math.sign((this.pos.x - c.x) * tan.z - (this.pos.z - c.z) * tan.x) || 1 };
+    }
+    if (!this.out) { this.away = Math.max(this.away - dt, 0); return; }
+    this.out.path += Math.hypot(this.vel.x, this.vel.z) * dt;
     if (this.shoved > 0) return;
-    this.out.left -= dt;
-    if (this.out.left > 0) return;
-    this.out.left = STRIKES.again;
-    this.strikes++;
-    const back = this.strikes >= STRIKES.most;
-    this.world.events.push({ type: 'strike', racer: this, count: this.strikes, back });
-    if (back) { this.strikes = 0; this.recover(); }
+    this.away += dt;
+    if (this.away > OFF_COURSE.free + OFF_COURSE.limit) this.#putBack(false);
   }
+
+  #putBack(shortcut) {
+    this.recover(); this.away = 0;
+    this.world.events.push({ type: 'putBack', racer: this, shortcut });
+  }
+
+  /** Share of the time off course that is left, or null while there is nothing to show. */
+  get offCourseLeft() { return this.out && this.away > OFF_COURSE.free ? clamp(1 - (this.away - OFF_COURSE.free) / OFF_COURSE.limit, 0, 1) : null; }
 
   /** Holding a hard turn slides the bike and charges it; steering out in time pays with a burst of speed. */
   #updateDrift(dt) {
@@ -462,7 +472,7 @@ export class Racer {
    */
   takeHit(by, { zone, at, push, power = 1, damage, ko, confirmed, seen, grade }) {
     if (!this.riding) return;
-    if (!this.puppet) { this.balance = ko ? 0 : confirmed ? Math.max(this.balance - damage, 1) : this.balance - damage; this.sore = 5; this.shoved = STRIKES.shoved; }
+    if (!this.puppet) { this.balance = ko ? 0 : confirmed ? Math.max(this.balance - damage, 1) : this.balance - damage; this.sore = 5; this.shoved = OFF_COURSE.shoved; }
     const weak = 1 - clamp(this.balance / 100, 0, 1), force = clamp(((damage || 40) / 60) * (0.75 + weak * 0.6), 0.25, 1);
     if (!seen) {
       // The rider's grip and seat pass on the shove; the lever arm rolls and turns the bike.
