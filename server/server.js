@@ -8,6 +8,7 @@ import { acceptKey } from '../src/Helpers/WebSocketHelpers.js';
 import { PORT } from '../src/net/rules.js';
 import { Connection } from './connection.js';
 import { Race } from './race.js';
+import { listenForKeys } from './keys.js';
 import { openTunnel } from './tunnel.js';
 
 const ROOT = new URL('../', import.meta.url);
@@ -16,6 +17,9 @@ const MUSIC = fileURLToPath(new URL('music/', ROOT));
 const FILES = { '/': ['index.html', 'text/html'], '/styles.css': ['styles.css', 'text/css'], '/dist/game.js': ['dist/game.js', 'text/javascript'] };
 const MAX_CONNECTIONS = 20;
 const port = Number(process.env.PORT) || PORT, online = process.argv.includes('--online');
+// Only the start scripts ask for keys, because they are what starts the server again.
+const keys = process.argv.includes('--keys') && listenForKeys();
+const stopHint = keys ? 'Press R to restart, or Q to stop.' : 'Press Ctrl+C to stop.';
 const race = new Race((text) => console.log(text));
 /** What the lobby tells people to open. Online, this computer's own addresses stay private. */
 let addresses = online ? [] : localAddresses(port), connections = 0;
@@ -64,7 +68,7 @@ server.on('upgrade', (request, socket) => {
 const showLocal = () => {
   console.log('Surf Rage race server. Open one of these on both devices, on the same Wi-Fi:');
   for (const a of [`http://localhost:${port}  (this computer)`, ...addresses]) console.log(`  ${a}`);
-  console.log('Press Ctrl+C to stop.');
+  console.log(stopHint);
 };
 
 const goOnline = () => {
@@ -72,7 +76,7 @@ const goOnline = () => {
   openTunnel(port, {
     onLink: (link) => {
       addresses = [link];
-      console.log(`\nReady. Send this link to your friend, and open it yourself:\n\n  ${link}\n\nAnyone with the link can join. It stops working when you close this window.\n`);
+      console.log(`\nReady. Send this link to your friend, and open it yourself:\n\n  ${link}\n\nAnyone with the link can join. It stops working when you ${keys ? 'restart or ' : ''}close this window.\n${stopHint}\n`);
     },
     onFail: (reason, details) => {
       if (reason === 'missing') console.error('\ncloudflared is not installed on this computer. Install it with:\n\n  winget install --id Cloudflare.cloudflared\n\nThen close this window and start again. On Mac: brew install cloudflared');

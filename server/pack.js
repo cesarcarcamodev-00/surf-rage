@@ -2,6 +2,7 @@ import { copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { listSongs, writeSongList } from '../src/Helpers/ServerHelpers.js';
+import { RESTART } from './keys.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url)), out = `${root}release/surf-rage-server/`;
 
@@ -15,10 +16,15 @@ if errorlevel 1 (
   echo   winget install --id OpenJS.NodeJS.LTS
   echo.
   echo Then close this window and start again.
-) else (
-  node server\\server.js %MODE%
+  pause
+  exit /b
 )
-pause
+:start
+node server\\server.js %MODE% --keys
+if %errorlevel%==${RESTART} goto start
+echo.
+choice /c RQ /n /m "Press R to start again, or Q to close this window."
+if %errorlevel%==1 goto start
 `;
 const NOTES = `Surf Rage server
 
@@ -37,7 +43,8 @@ Try another network, such as a phone hotspot.
 
 Music: put songs (MP3 is safest) in the music folder, then reload the page.
 
-Leave the window open while you play. The link changes every time.
+Leave the window open while you play. In that window, press R to restart the server
+or Q to stop it. The link changes every time it starts.
 `;
 const script = (mode) => START.replace('%MODE%', mode).replaceAll('\n', '\r\n');
 

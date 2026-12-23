@@ -87,7 +87,7 @@ Two players, on the same Wi-Fi or over the internet.
 
 1. Run `npm run pack`, then copy the folder `release/surf-rage-server` to the PC that will host.
 2. On that PC, install Node.js and cloudflared once. The commands are in the folder's `READ ME.txt`.
-3. Double-click `Start online.cmd` and share the link it shows. Both players open that link.
+3. Double-click `Start online.cmd` and share the link it shows. Both players open that link. In that window, **R** restarts the server with a new link and **Q** stops it.
 
 This uses a free Cloudflare quick tunnel, meant for testing: anyone with the link can join, and the link changes on every start. The page is https, so phones can tilt to steer. After changing the game, pack and copy again. To host from this folder instead, use `npm run online`.
 
