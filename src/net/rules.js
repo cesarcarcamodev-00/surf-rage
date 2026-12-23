@@ -2,6 +2,8 @@
 export const PORT = 5180;
 /** Most people in one race. Two are enough to start. */
 export const PLAYERS = 4;
+/** Most characters in a nickname. */
+export const NAME_LENGTH = 14;
 /** Seconds the others get once two riders are ready. */
 export const READY_WAIT = 20;
 export const LAPS = 3;

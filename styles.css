@@ -112,6 +112,14 @@ body:is([data-screen=settings],[data-screen=menu]) #fps{left:auto;right:14px;tra
 .panel h3{font-size:16px;font-weight:600;margin:14px 0 6px}
 #earn{padding-left:20px;font-size:15px;display:grid;gap:3px}
 
+/* Attached to the bikes: nicknames, and the drift bar under the player's own */
+#tags b,#drift{position:absolute;left:0;top:0;will-change:transform}
+#tags b{padding:2px 8px;border-radius:5px;border-bottom:3px solid;background:var(--glass);font-size:14px;line-height:1.3;white-space:nowrap}
+#drift{width:76px;height:7px;border-radius:4px;overflow:hidden;background:rgba(4,30,46,.55);box-shadow:0 0 0 1px rgba(255,255,255,.55);opacity:0;transition:opacity .12s}
+#drift.on{opacity:.95}
+#drift i{display:block;height:100%;transform-origin:left;background:#38b6ff}
+#drift[data-stage=full] i{background:var(--sun)}#drift[data-stage=late] i{background:var(--pink)}
+
 /* Phone controls */
 #touch,.touch-only,.touch-help{display:none}
 .touch{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
@@ -249,6 +257,9 @@ body[data-screen=finished] #finale{display:flex}
 #language{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));padding:10px 16px;border-radius:8px;background:rgba(4,30,46,.6);font-weight:600}
 @media (orientation:portrait){#language{bottom:auto;top:max(10px,env(safe-area-inset-top))}.show-fps[data-screen=menu] #language{top:calc(max(10px,env(safe-area-inset-top)) + 44px)}}
 :lang(es) .row{grid-template-columns:78px 1fr}.touch:lang(es) .row{grid-template-columns:68px 1fr}
+#lobbyName{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;margin-top:14px;font-weight:600}
+#nickname{font:600 16px var(--text);color:var(--ink);background:#fff;border:0;border-radius:6px;padding:9px 11px;width:100%;min-width:0;-webkit-user-select:text;user-select:text}
+#nickname:focus-visible{outline:3px solid var(--aqua);outline-offset:2px}
 #lobbyRiders{list-style:none;padding:0;margin:14px 0}
 #lobbyRiders li{display:grid;grid-template-columns:14px 1fr auto;gap:12px;align-items:center;padding:8px 12px;border-radius:7px}
 #lobbyRiders li.ready{background:rgba(255,255,255,.12)}#lobbyRiders li.ready span{color:var(--sun);font-weight:700}

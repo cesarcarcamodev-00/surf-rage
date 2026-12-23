@@ -288,7 +288,7 @@ class Game {
   }
 
   #grid() {
-    this.#field(this.everyone);
+    this.#field(this.everyone); this.hud.setTags([]);
     this.everyone.forEach((r) => { r.slot = r.index; });
     this.#paint();
     // The player starts at the back so there is always someone to fight.
@@ -328,13 +328,17 @@ class Game {
     net.endRace(); net.racing = true;
     this.time = this.viewTime = net.worldTime; this.accum = 0;
     this.#field(this.everyone.slice(0, riders.length));
+    const tags = [];
     [mine, ...others].forEach((r, i) => {
       const racer = this.racers[i];
-      racer.setPreset({ ...PRESETS[r.bike], sex: r.sex }, i === 0);
+      const name = r.name || PRESETS[r.bike].name;
+      racer.setPreset({ ...PRESETS[r.bike], sex: r.sex, name }, i === 0);
+      tags.push({ racer, name });
       racer.slot = 3 + r.slot; racer.puppet = null;
       racer.reset(-9, ((riders.length - 1) / 2 - r.slot) * 5.2);
       if (i) net.addPuppet(racer, r.id);
     });
+    this.hud.setTags(tags);
     this.#ready();
     this.#countDown();
   }
@@ -419,6 +423,7 @@ class Game {
     this.threat = threat;
     if (this.sound.ctx) { this.sound.engine(p.speed * (this.state === 'finished' ? this.slow : 1), p.riding ? (this.state === 'countdown' ? c.throttle * 0.7 : p.input.throttle) : 0, p.wet, p.boosting); this.sound.music(this.state !== 'menu'); }
     this.#camera(real, dt);
+    this.hud.follow(this);
   }
 
   #playerKick(side) { if (this.player.tryKick(side)) this.sound.whoosh(); }
@@ -536,7 +541,6 @@ class Game {
       // Riding through someone else's rooster tail wets the lens.
       if (r !== p && r.speed > 12) { const lat = r.pos.clone().sub(p.pos), ahead = lat.dot(p.Z); if (ahead > 2 && ahead < 11 && Math.abs(lat.dot(p.X)) < 2) this.wet = Math.min(this.wet + dt * 1.6, 1); }
     }
-    this.spray.drift(p, dt);
     this.wet = Math.max(this.wet - dt * 0.42, 0);
     this.flash = Math.max(this.flash - dt * 1.4, 0);
     this.shake = damp(this.shake, 0, 5, dt);

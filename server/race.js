@@ -1,7 +1,7 @@
-import { isPoint, sampleHistory, unpackState } from '../src/Helpers/NetHelpers.js';
+import { cleanName, isPoint, sampleHistory, unpackState } from '../src/Helpers/NetHelpers.js';
 import { pickTrack } from '../src/tracks.js';
 import { KICK_FORCE } from '../src/skills.js';
-import { DELAYS, DUEL_DAMAGE, KICK_RANGE, KICK_WAIT, PLAYERS, READY_WAIT, START_TIME, STATES, ZONE_DAMAGE } from '../src/net/rules.js';
+import { DELAYS, DUEL_DAMAGE, KICK_RANGE, KICK_WAIT, NAME_LENGTH, PLAYERS, READY_WAIT, START_TIME, STATES, ZONE_DAMAGE } from '../src/net/rules.js';
 
 const LEAD_IN = 5200, HISTORY = 1.2, WAIT_FOR_PROOF = 220;
 // Seconds after which a rider no longer holds up the next race: without any sign of life, or after someone else finished.
@@ -30,10 +30,11 @@ export class Race {
   receive(player, m) {
     if (m.type === 'ping') { player.connection.send({ type: 'pong', c: m.c, s: performance.now() }); return; }
     if (m.type === 'join') { this.#enter(player, m); return; }
-    if (!this.players.has(player.id) || (!player.racing && m.type !== 'delay' && m.type !== 'ready')) return;
+    if (!this.players.has(player.id) || (!player.racing && !['delay', 'ready', 'name'].includes(m.type))) return;
     switch (m.type) {
       case 'delay': if (Object.hasOwn(DELAYS, m.value)) { this.delay = m.value; for (const p of this.players.values()) p.connection.delay = DELAYS[m.value]; this.#lobby(); } break;
       case 'ready': if (!this.#riding(player)) { player.ready = m.value !== false; this.#plan(); } break;
+      case 'name': player.look.name = cleanName(m.value, NAME_LENGTH); this.#lobby(); break;
       case 's': this.#state(player, m.v); break;
       case 'kick': if (Math.abs(m.side) === 1 && Number.isFinite(m.t)) { if (Math.abs(m.t - this.worldTime) < 1) player.kick = { t: m.t, side: m.side }; this.#others(player, { type: 'kick', id: player.id, side: m.side, t: m.t }); } break;
       case 'miss': if (Math.abs(m.side) === 1) this.#others(player, { type: 'miss', id: player.id, side: m.side }); break;
@@ -50,7 +51,7 @@ export class Race {
     let bike = Math.min(Math.max(Math.trunc(Number(m.bike)) || 0, 0), BIKES - 1);
     // Riders with the same colours would be impossible to tell apart.
     while (taken.includes(bike)) bike = (bike + 1) % BIKES;
-    player.look = { bike, sex: m.sex === 'man' ? 'man' : 'woman' };
+    player.look = { bike, sex: m.sex === 'man' ? 'man' : 'woman', name: cleanName(m.name, NAME_LENGTH) };
     this.players.set(player.id, player);
     player.connection.delay = DELAYS[this.delay];
     this.log(`Player ${player.id} joined (${this.players.size}/${PLAYERS})`);
@@ -62,7 +63,7 @@ export class Race {
   #others(player, message) { for (const p of this.players.values()) if (p !== player && p.racing) p.connection.send(message); }
 
   #lobby() {
-    const players = [...this.players.values()].map((p) => ({ id: p.id, bike: p.look.bike, ready: p.ready, racing: this.#riding(p) }));
+    const players = [...this.players.values()].map((p) => ({ id: p.id, bike: p.look.bike, name: p.look.name, ready: p.ready, racing: this.#riding(p) }));
     const wait = this.deadline ? Math.max(this.deadline - performance.now(), 1) : 0;
     for (const p of this.players.values()) p.connection.send({ type: 'lobby', players, you: p.id, wait, delay: this.delay });
   }

@@ -15,4 +15,6 @@ export const DRIFT = { slide: 0.25, full: 0.85, lost: 1.7 };
 const PAYS = 0.4, BURST = [0.35, 1.05];
 
 export const driftCharge = (held) => Math.min(Math.max((held - DRIFT.slide) / (DRIFT.full - DRIFT.slide), 0), 1);
+/** What the drift bar shows: charging, full (steer out now), or late (about to be lost). */
+export const driftStage = (held) => (held > DRIFT.lost - 0.3 ? 'late' : held >= DRIFT.full ? 'full' : 'charging');
 export const driftBurst = (charge) => (charge < PAYS ? 0 : charge < 1 ? BURST[0] + (charge - PAYS) * 0.4 : BURST[1]);

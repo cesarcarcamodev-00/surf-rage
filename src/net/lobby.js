@@ -1,6 +1,9 @@
+import { loadJson, saveJson } from '../Helpers/StorageHelpers.js';
 import { t } from '../i18n.js';
 import { NetLink } from './link.js';
-import { PLAYERS } from './rules.js';
+import { NAME_LENGTH, PLAYERS } from './rules.js';
+
+const NAME_KEY = 'surf-rage-name';
 
 const $ = (id) => document.getElementById(id);
 
@@ -11,6 +14,11 @@ export class Lobby {
     Object.assign(this, { game, presets, link: null, last: null });
     $('lobbyLeave').onclick = () => game.menu();
     $('lobbyReady').onclick = () => this.link?.send({ type: 'ready', value: !this.#me()?.ready });
+    const input = $('nickname');
+    input.maxLength = NAME_LENGTH; input.value = loadJson(NAME_KEY).name || '';
+    input.oninput = () => { saveJson(NAME_KEY, { name: input.value }); this.link?.send({ type: 'name', value: input.value }); };
+    // Enter also puts a phone's keyboard away.
+    input.onkeydown = (e) => { if (e.key === 'Enter') input.blur(); };
     for (const b of $('delays').children) b.onclick = () => this.link?.send({ type: 'delay', value: b.dataset.delay });
     setInterval(() => {
       if (!this.link) return;
@@ -31,7 +39,7 @@ export class Lobby {
     await this.game.prepareTracks();
     if (this.link || !this.#open()) return;
     this.#message('Connecting…');
-    const link = (this.link = new NetLink(this.game, look, {
+    const link = (this.link = new NetLink(this.game, { ...look, name: $('nickname').value }, {
       lobby: (m) => { if (this.link === link) this.#update(m); },
       start: (riders, you, track) => { if (this.link === link) this.game.startOnline(riders, you, track); },
       left: (racer) => this.game.hud.say(t('{0} left. The computer takes over', racer.name), 'info'),
@@ -53,7 +61,7 @@ export class Lobby {
   #message(text) {
     $('lobbyText').textContent = t(text);
     $('lobbyLinks').replaceChildren(); $('lobbyRiders').replaceChildren();
-    $('lobbyDelay').hidden = $('lobbyReady').hidden = true; $('lobbyInvite').textContent = '';
+    $('lobbyName').hidden = $('lobbyDelay').hidden = $('lobbyReady').hidden = true; $('lobbyInvite').textContent = '';
     this.game.hud.screen('lobby');
   }
 
@@ -70,12 +78,12 @@ export class Lobby {
     if (m.full) { this.#drop(); this.#message('Four riders are already here. Try again later.'); return; }
     this.last = m; this.startsAt = m.wait ? performance.now() + m.wait : 0;
     for (const b of $('delays').children) b.ariaPressed = String(b.dataset.delay === m.delay);
-    $('lobbyDelay').hidden = $('lobbyReady').hidden = false;
+    $('lobbyName').hidden = $('lobbyDelay').hidden = $('lobbyReady').hidden = false;
     const ready = !!this.#me()?.ready;
     $('lobbyReady').textContent = t(ready ? 'Cancel' : 'Ready'); $('lobbyReady').className = ready ? 'plain' : 'go';
     $('lobbyRiders').replaceChildren(...m.players.map((p) => {
-      const li = document.createElement('li'), dot = document.createElement('i'), name = document.createElement('b'), state = document.createElement('span'), { a, name: bike } = this.presets[p.bike];
-      dot.style.background = a; name.textContent = p.id === m.you ? `${bike} (${t('You')})` : bike;
+      const li = document.createElement('li'), dot = document.createElement('i'), name = document.createElement('b'), state = document.createElement('span'), { a, name: bike } = this.presets[p.bike], shown = p.name || bike;
+      dot.style.background = a; name.textContent = p.id === m.you ? `${shown} (${t('You')})` : shown;
       state.textContent = t(p.racing ? 'Racing' : p.ready ? 'Ready' : 'Not ready');
       li.className = p.ready ? 'ready' : ''; li.append(dot, name, state);
       return li;

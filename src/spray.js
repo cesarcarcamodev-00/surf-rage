@@ -2,11 +2,8 @@ import * as THREE from 'three';
 import { pickKeys } from './Helpers/ShaderHelpers.js';
 import { createMistTexture } from './Helpers/TextureHelpers.js';
 import { HORIZON, lookUniforms, SUN_DIR } from './looks.js';
-import { DRIFT, driftCharge } from './skills.js';
 
 const MAX = 36000;
-// Kinds of spark, stored in place of the mist share.
-const CHARGING = -1, FULL = -2, LATE = -3;
 const AMOUNT = { lowest: 0.2, low: 0.4, medium: 1, high: 2, ultra: 4 };
 
 /** Water spray. Each drop flies on a closed-form ballistic path evaluated on the GPU. */
@@ -26,11 +23,11 @@ export class Spray {
       uniforms: this.uniforms, transparent: true, depthWrite: false, side: THREE.DoubleSide,
       vertexShader: /* glsl */`
         attribute vec4 aStart,aVel; attribute vec2 aLook; uniform float uNow;
-        varying vec2 vQ; varying float vAge,vMist,vSeed,vDist,vSpark; varying vec3 vPos;
+        varying vec2 vQ; varying float vAge,vMist,vSeed,vDist; varying vec3 vPos;
         void main(){
           float age=uNow-aStart.w, u=age/max(aVel.w,.01);
           if(u<0.||u>1.){ gl_Position=vec4(2.,2.,2.,1.); return; }
-          vSpark=max(-aLook.y,0.); float mist=max(aLook.y,0.), k=mix(.55,2.6,mist), g=mix(9.81,2.6,mist), e=exp(-k*age);
+          float mist=aLook.y, k=mix(.55,2.6,mist), g=mix(9.81,2.6,mist), e=exp(-k*age);
           vec3 p=aStart.xyz+(aVel.xyz+vec3(0.,g/k,0.))*(1.-e)/k; p.y-=g/k*age;
           vec3 v=aVel.xyz*e; v.y-=g/k*(1.-e);
           vec4 mv=viewMatrix*vec4(p,1.);
@@ -38,13 +35,13 @@ export class Spray {
           if(-mv.z<mix(1.,1.6,mist)){ gl_Position=vec4(2.,2.,2.,1.); return; }
           vec3 vv=mat3(viewMatrix)*v;
           float len=length(vv.xy); vec2 ax=len>.01?vv.xy/len:vec2(0.,1.);
-          float size=aLook.x*mix(1.-u*.5,.45+u*2.1,mist), stretch=1.+min(len*mix(.075,.16,min(vSpark,1.)),1.6)*(1.-mist);
+          float size=aLook.x*mix(1.-u*.5,.45+u*2.1,mist), stretch=1.+min(len*.075,1.6)*(1.-mist);
           vec2 q=position.xy; mv.xy+=(ax*q.y*stretch+vec2(ax.y,-ax.x)*q.x)*size;
           vQ=q; vAge=u; vMist=mist; vSeed=fract(aStart.w*37.7+aLook.x*91.3); vDist=-mv.z; vPos=p;
           gl_Position=projectionMatrix*mv;
         }`,
       fragmentShader: /* glsl */`
-        varying vec2 vQ; varying float vAge,vMist,vSeed,vDist,vSpark; varying vec3 vPos; uniform sampler2D tMist; uniform vec3 uSun,uHorizon,uSprayLow,uSprayHigh;
+        varying vec2 vQ; varying float vAge,vMist,vSeed,vDist; varying vec3 vPos; uniform sampler2D tMist; uniform vec3 uSun,uHorizon,uSprayLow,uSprayHigh;
         void main(){
           float r=length(vQ); if(r>1.) discard;
           float n=texture2D(tMist,vQ*.15+vSeed*vec2(3.1,7.7)).r;
@@ -54,7 +51,6 @@ export class Spray {
           vec3 view=normalize(vPos-cameraPosition); float back=pow(max(dot(view,uSun),0.),5.);
           vec3 c=mix(uSprayLow,uSprayHigh,.55-.35*vQ.y*.5)+vec3(1.,.8,.5)*back*.9;
           c+=(1.-vMist)*smoothstep(.45,.0,length(vQ-vec2(-.25,.3)))*.7;
-          if(vSpark>.5){ c=(vSpark<1.5?vec3(.0,.42,1.):vSpark<2.5?vec3(1.,.5,.0):vec3(1.,.01,.2))*(1.5+smoothstep(.45,.0,r)*1.3); a=smoothstep(1.,.45,r)*(1.-vAge*vAge*vAge); }
           c=mix(c,uHorizon,1.-exp(-vDist*vDist*7e-7));
           gl_FragColor=vec4(c,a);
         }`,
@@ -112,24 +108,6 @@ export class Spray {
       this.emit(pos.x + Z.x * along + X.x * side * 0.6, pos.y - 0.12, pos.z + Z.z * along + X.z * side * 0.6,
         vel.x * 0.62 + X.x * side * out, 0.7 + rand() * 2.3 * k, vel.z * 0.62 + X.z * side * out,
         mist ? 0.18 + rand() * 0.3 : 0.015 + rand() * 0.04, 0.35 + rand() * 0.5, mist);
-    }
-  }
-
-  /** Sparks off the stern while the player drifts: blue as it charges, gold when it pays most, pink when it is about to be lost. */
-  drift(r, dt) {
-    const { held, side } = r.drift, charge = driftCharge(held);
-    if (!charge) { r.sparkDebt = 0; return; }
-    const { X, Z, view: pos, vel } = r, rand = Math.random, kind = held > DRIFT.lost - 0.3 ? LATE : charge === 1 ? FULL : CHARGING;
-    // A small steady flame on each corner, renewed every frame.
-    for (const c of [1, -1]) this.emit(pos.x - Z.x * 1.66 + X.x * c * 0.42, pos.y + 0.1, pos.z - Z.z * 1.66 + X.z * c * 0.42, vel.x - Z.x * 3, vel.y, vel.z - Z.z * 3, 0.05 + 0.055 * charge + rand() * 0.02, 0.07, kind);
-    r.sparkDebt = (r.sparkDebt || 0) + dt * (90 + 110 * charge);
-    while (r.sparkDebt >= 1) {
-      r.sparkDebt--;
-      // Two fans, one from each corner of the stern, thrown to the outside of the turn.
-      const corner = rand() < 0.5 ? 1 : -1, back = 0.6 + rand() * 3, out = -side * (1 + rand() * 2.6) + corner * 0.8;
-      this.emit(pos.x - Z.x * 1.6 + X.x * corner * 0.42, pos.y + 0.12, pos.z - Z.z * 1.6 + X.z * corner * 0.42,
-        vel.x * 0.94 - Z.x * back + X.x * out, 1.2 + rand() * 2.4 * (0.5 + charge * 0.5), vel.z * 0.94 - Z.z * back + X.z * out,
-        (0.022 + rand() * 0.026) * (0.85 + charge * 0.45), 0.22 + rand() * 0.25, kind);
     }
   }
 

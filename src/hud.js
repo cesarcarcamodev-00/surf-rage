@@ -1,14 +1,21 @@
-import { gradeKick } from './skills.js';
+import { Vector3 } from 'three';
+import { DRIFT, driftCharge, driftStage, gradeKick } from './skills.js';
+import { toScreen } from './Helpers/CameraHelpers.js';
 import { formatTime } from './Helpers/MathHelpers.js';
 import { ordinalEnding, t } from './i18n.js';
+
+// Nicknames are full size up to this many metres away, and gone beyond the second.
+const TAG_RANGE = [12, 150];
 
 const $ = (id) => document.getElementById(id);
 
 export class Hud {
+  #at = new Vector3();
+
   constructor() {
     this.map = $('map'); this.g = this.map.getContext('2d');
     this.bases = new Map();
-    this.cache = {};
+    this.cache = {}; this.tags = [];
   }
 
   /** Writes every text again, in the current language. */
@@ -75,7 +82,7 @@ export class Hud {
 
     this.tick = (this.tick || 0) + 1;
     if (this.tick % 4 === 0) this.#drawMap(game);
-    const standings = order.map((r) => r.index + r.color).join();
+    const standings = order.map((r) => r.index + r.color + r.name).join();
     if (this.tick % 12 === 0 && this.cache.board !== standings) {
       this.cache.board = standings;
       $('board').replaceChildren(...order.map((r, i) => {
@@ -86,6 +93,28 @@ export class Hud {
         return li;
       }));
     }
+  }
+
+  /** Nicknames to show above riders: a list of { racer, name }, empty in a solo race. */
+  setTags(list) {
+    this.tags = list.map(({ racer, name }) => { const el = document.createElement('b'); el.textContent = name; el.style.borderColor = racer.color; return { racer, el }; });
+    $('tags').replaceChildren(...this.tags.map((tag) => tag.el));
+  }
+
+  /** Moves what is attached to the bikes. Call once the camera is in place for this frame. */
+  follow({ player: p, camera }) {
+    for (const { racer, el } of this.tags) {
+      const fallen = racer.state === 'fallen', far = racer.view.distanceTo(camera.position);
+      const at = far < TAG_RANGE[1] && toScreen(this.#at.copy(fallen ? racer.rider.center : racer.view).setY((fallen ? racer.rider.center.y : racer.view.y) + (fallen ? 0.8 : 1.75)), camera);
+      el.hidden = !at;
+      if (at) el.style.transform = `translate(${at[0].toFixed(1)}px,${at[1].toFixed(1)}px) translate(-50%,-100%) scale(${Math.min(Math.max(TAG_RANGE[0] / far, 0.7), 1).toFixed(2)})`;
+    }
+    const { held } = p.drift, bar = $('drift'), at = held > DRIFT.slide && toScreen(this.#at.copy(p.view).addScaledVector(p.Z, -1.7), camera);
+    bar.classList.toggle('on', !!at);
+    if (!at) return;
+    bar.dataset.stage = driftStage(held);
+    bar.style.transform = `translate(${at[0].toFixed(1)}px,${(at[1] + 14).toFixed(1)}px) translateX(-50%)`;
+    bar.firstElementChild.style.transform = `scaleX(${driftCharge(held).toFixed(3)})`;
   }
 
   #drawMap(game) {

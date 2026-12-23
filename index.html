@@ -13,6 +13,8 @@
 <canvas id="view"></canvas>
 
 <div id="hud">
+  <div id="tags"></div>
+  <div id="drift"><i></i></div>
   <div class="place"><span id="pos">8</span><span id="posOf">th / 8</span></div>
   <ol id="board"></ol>
   <div class="stats"><div><small>Lap</small><b id="lap">1/3</b></div><div><small>Time</small><b id="time">0:00.00</b></div><div><small>Knocked off</small><b id="kos">0</b></div></div>
@@ -75,6 +77,7 @@
 <section id="lobby" class="panel" aria-labelledby="lobbyTitle">
   <h2 id="lobbyTitle">Race friends</h2>
   <p id="lobbyText" aria-live="polite"></p>
+  <label id="lobbyName" hidden><span>Your nickname</span><input id="nickname" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"></label>
   <ul id="lobbyRiders"></ul>
   <p id="lobbyInvite"></p>
   <ul id="lobbyLinks"></ul>
@@ -94,7 +97,7 @@
 <section id="paused" class="panel">
   <h2>Paused</h2>
   <h3>Ways to earn boost</h3>
-  <ul id="earn"><li>Kick rivals, and knock them off for more</li><li>Get even with whoever hit you last</li><li>Kick when level with a rival: the Kick sign turns gold</li><li>Counter: kick back when the sign turns red</li><li>Drift: hold a hard turn, and steer out while the sparks are gold</li><li>Dodge a kick or pass a rival closely</li><li>Ride in a rival’s slipstream</li><li>Jump high, skim past buoys</li><li>Collect glowing cells, on the water and in the air</li><li>Mix different moves quickly for up to double</li></ul>
+  <ul id="earn"><li>Kick rivals, and knock them off for more</li><li>Get even with whoever hit you last</li><li>Kick when level with a rival: the Kick sign turns gold</li><li>Counter: kick back when the sign turns red</li><li>Drift: hold a hard turn, and steer out while the bar is gold</li><li>Dodge a kick or pass a rival closely</li><li>Ride in a rival’s slipstream</li><li>Jump high, skim past buoys</li><li>Collect glowing cells, on the water and in the air</li><li>Mix different moves quickly for up to double</li></ul>
   <div class="actions"><button type="button" id="resume" class="go">Resume</button><button type="button" id="pauseSettings" class="plain">Settings</button><button type="button" id="quit" class="plain">Quit race</button></div>
 </section>
 <div id="loading">Filling the ocean…</div>

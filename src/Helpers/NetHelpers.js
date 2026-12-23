@@ -14,6 +14,9 @@ export function unpackState(list) {
 
 export const isPoint = (p, size) => Array.isArray(p) && p.length === size && p.every((v) => Number.isFinite(v) && Math.abs(v) < 100);
 
+/** A nickname safe to show: one line, no invisible characters, at most `length` characters. */
+export const cleanName = (name, length) => (typeof name === 'string' ? [...name.replace(/\p{C}/gu, '').replace(/\s+/g, ' ').trim()].slice(0, length).join('').trim() : '');
+
 export function parseJson(text) {
   try { const m = JSON.parse(text); return m && typeof m === 'object' ? m : null; } catch { return null; }
 }

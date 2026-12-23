@@ -33,6 +33,7 @@ export const SPANISH = {
   Speed: 'Velocidad', 'Hold Go to ride': 'Mantener Gas', 'Rides by itself': 'Avanza sola', 'Field of view': 'Campo de visión', Volume: 'Volumen', Music: 'Música', 'Tilt for full turn': 'Inclinación para giro total',
   // Racing friends
   'Getting the tracks ready…': 'Preparando las pistas…', 'Connecting…': 'Conectando…', Ready: 'Listo', 'Not ready': 'No listo', Racing: 'En carrera', Cancel: 'Cancelar', 'You': 'Tú', '{0} of {1} riders': '{0} de {1} pilotos',
+  'Your nickname': 'Tu apodo',
   'Send your friends this link:': 'Envía este enlace a tus amigos:', 'On the other devices, join the same Wi-Fi and open:': 'En los otros dispositivos, conéctate al mismo Wi-Fi y abre:',
   'Press Ready when everyone you are waiting for is here.': 'Pulsa Listo cuando estén todos los que esperas.', 'Waiting for the others…': 'Esperando a los demás…', 'The race starts in {0} s.': 'La carrera empieza en {0} s.',
   'Everyone is ready. Here we go!': 'Todos listos. ¡Allá vamos!', 'Waiting for the current race to end.': 'Esperando a que termine la carrera actual.',
@@ -46,7 +47,7 @@ export const SPANISH = {
   Paused: 'Pausa', Resume: 'Seguir', 'Quit race': 'Salir', 'Ways to earn boost': 'Cómo ganar turbo',
   'Kick rivals, and knock them off for more': 'Patea a los rivales, y derríbalos para ganar más', 'Get even with whoever hit you last': 'Véngate del último que te golpeó',
   'Kick when level with a rival: the Kick sign turns gold': 'Patea cuando vayas a la par de un rival: Patada se pone dorada', 'Counter: kick back when the sign turns red': 'Contra: devuelve la patada cuando la señal se pone roja',
-  'Drift: hold a hard turn, and steer out while the sparks are gold': 'Derrape: mantén un giro fuerte y endereza cuando las chispas sean doradas', 'Dodge a kick or pass a rival closely': 'Esquiva una patada o adelanta rozando a un rival',
+  'Drift: hold a hard turn, and steer out while the bar is gold': 'Derrape: mantén un giro fuerte y endereza cuando la barra esté dorada', 'Dodge a kick or pass a rival closely': 'Esquiva una patada o adelanta rozando a un rival',
   'Ride in a rival’s slipstream': 'Aprovecha el rebufo de un rival', 'Jump high, skim past buoys': 'Salta alto, pasa rozando las boyas', 'Collect glowing cells, on the water and in the air': 'Recoge celdas brillantes, en el agua y en el aire',
   'Mix different moves quickly for up to double': 'Combina jugadas distintas deprisa para ganar hasta el doble',
 };

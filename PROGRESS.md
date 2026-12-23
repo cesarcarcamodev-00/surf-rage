@@ -27,6 +27,7 @@ The project is on GitHub (`cesarcarcamodev-00/surf-rage`); every push to `main` 
 - Phone controls: Go, Kick, Boost, and tilt or button steering
 - Spanish: texts in `src/es.js`, chosen on the menu or in the settings
 - Races for two to four people (prototype): lobby with a Ready button, shared clock, prediction of the other bikes, kicks judged by the server, rematch, computer takeover when a player leaves, added delay for testing
+- Nicknames, typed in the lobby and shown above every bike in online races (`Hud.setTags` in `src/hud.js`)
 - Online hosting through a Cloudflare quick tunnel, and `npm run pack` for a folder that runs on any PC
 
 ## Not tested yet
