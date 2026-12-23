@@ -49,7 +49,7 @@ Different moves within five seconds build a combo worth up to double. The values
 
 On GitHub Pages step 2 is not needed: push the songs, or upload them into `music` on the GitHub website, and the list is refreshed when the site is published.
 
-Each race gets one song, picked at random and looped until you leave the race. Every song gets its turn before any comes back. Loops have no gap, except when `index.html` is opened from disk. With an empty folder the built-in tune plays.
+Each race gets one song, picked at random and looped until you leave the race. Every song gets its turn before any comes back. Loops of 2, 4, 8, 16, 32 or 64 bars (in 4/4, at a whole BPM from 60 to 200) repeat exactly on the beat. Loops have no gap, except when `index.html` is opened from disk. With an empty folder the built-in tune plays.
 `npm run build` and `npm start` also refresh the list. The race server reads the folder itself, so there step 2 is not needed.
 On a public site anyone can download the songs, so use music you are allowed to share. GitHub refuses files over 100 MB, or over 25 MB when uploaded on its website.
 

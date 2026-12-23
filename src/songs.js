@@ -1,4 +1,4 @@
-import { shuffleSongs, songUrl, trimSilence } from './Helpers/MusicHelpers.js';
+import { shuffleSongs, songUrl, findLoop } from './Helpers/MusicHelpers.js';
 
 /** Repeats one recording from memory without a gap. Offers the few parts of an audio element that Songs uses. */
 export class LoopPlayer {
@@ -6,7 +6,7 @@ export class LoopPlayer {
   #position = 0;
   #startedAt = 0;
 
-  constructor(ctx, out, buffer) { Object.assign(this, { ctx, out, buffer }, trimSilence(buffer)); }
+  constructor(ctx, out, buffer) { Object.assign(this, { ctx, out, buffer }, findLoop(buffer)); }
 
   get paused() { return !this.#source; }
 
