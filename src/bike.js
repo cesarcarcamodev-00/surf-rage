@@ -72,13 +72,15 @@ function getGeometry(level) {
   return shared[level];
 }
 
-/** Honduras: blue, white and blue, with the five stars on both sides of the nose and behind the seat. */
+/** A sticker with the flag of Honduras behind the seat, on a tail in the bike's own colour: white edge, blue, white and blue, five stars. */
 const FLAG = /* glsl */`
-  vec2 side=vec2(vL.z-.6,vL.y-.68), back=vec2(vL.x,(vL.y+vL.z)*.707+.81);
-  float nose=step(.5,vL.y)*step(.05,vL.z), white=nose*step(abs(side.y),.095);
-  white=max(white,step(abs(back.y),.155)*(1.-nose)*step(vL.z,-1.));
-  float stars=nose>.5?fiveStars(side,vec2(.18,.046),.043):fiveStars(back,vec2(.135,.085),.05), soft=max(fwidth(stars),.0005);
-  lc=mix(uA,vec3(.95),white); lc=mix(lc,uA,white*smoothstep(soft,-soft,stars));`;
+  vec2 at=vec2(vL.x,(vL.y+vL.z)*.707+.81), edge=abs(at)-vec2(.165,.092);
+  float sticker=length(max(edge,0.))+min(max(edge.x,edge.y),0.)-.014, stars=fiveStars(at,vec2(.09,.023),.024);
+  float soft=max(fwidth(at.y),.0005)*.7, near=step(vL.z,-1.);
+  lc=mix(lc,uA,step(1.27,tail));
+  vec3 flag=mix(uA,vec3(.95),smoothstep(soft,-soft,abs(at.y)-.05)); flag=mix(flag,uA,smoothstep(soft,-soft,stars));
+  flag=mix(flag,vec3(.95),smoothstep(-soft,soft,sticker+.014));
+  lc=mix(lc,flag,near*smoothstep(soft,-soft,sticker));`;
 
 const LIVERY = /* glsl */`
   float diag=vL.z*1.0+abs(vL.x)*.9+vL.y*1.1; vec3 lc=uA;
@@ -140,7 +142,7 @@ export function createBike() {
     group, handle,
     setLevel(level) { const next = getGeometry(Math.max(level, 0)); for (const [mesh, key] of parts) { mesh.geometry = next[key]; mesh.visible = level > 0 || (level < 0 ? OUTLINE.has(key) : !SMALL.has(key)); } },
     setDamp(v) { colors.uDamp.value = v; },
-    /** flag: paints the flag of Honduras in place of the usual stripes. */
+    /** flag: adds the sticker with the flag of Honduras. */
     setColors(a, b, flag) { colors.uA.value.set(a); colors.uB.value.set(b); colors.uFlag.value = flag ? 1 : 0; },
   };
 }
