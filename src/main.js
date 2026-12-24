@@ -58,7 +58,7 @@ class Game {
   /** refresh: milliseconds between screen refreshes. */
   constructor(refresh) {
     // 60 fps is the goal, or the screen's own rate when that is lower.
-    this.refresh = refresh;
+    this.refresh = refresh; this.evened = 0;
     this.view = new THREE.Frustum(); this.viewMatrix = new THREE.Matrix4(); this.around = new THREE.Sphere(new V(), 12);
     const canvas = document.getElementById('view');
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -204,7 +204,8 @@ class Game {
    * budget. Far too slow: Auto drops a quality level at once. Slightly too
    * slow: shed a little more resolution than needed, so a splash still fits, and
    * take it back if that did not help, to try again later.
-   * An average can hide a stutter, so more than one late frame in twenty counts as slightly too slow.
+   * An average can hide a stutter, so more than one late frame in twenty also sheds resolution.
+   * Each change is a hitch of its own and late frames can have other causes, so that is tried twice per visit at most.
    * It never climbs back during a race, because hunting is itself a stutter.
    */
   #holdFrameRate(ms) {
@@ -218,19 +219,20 @@ class Game {
     this.settle = 600; this.samples.length = 0;
     if (this.rest > 0) this.rest--;
     // Slightly slow must last two seconds, so one background hiccup costs nothing.
-    const far = average > budget * 1.3, uneven = v.steady && average <= budget && late > 0.05;
+    const far = average > budget * 1.3, uneven = v.steady && average <= budget && late > 0.05 && this.evened < 2;
     this.slowWindows = average > budget || uneven ? this.slowWindows + 1 : 0;
     if (this.slowWindows < (far ? 1 : 2)) return;
     this.slowWindows = this.settle = 0;
     // No gain can mean that the processor is the limit, or just that a splash came at that moment, so look twice.
-    const noGain = trim && (trim.late ? late > trim.late * 0.7 : average > trim.average * 0.95);
+    if (uneven) { this.evened++; this.trim = null; this.dynamic = Math.max(this.dynamic * 0.85, 0.5); this.resize(); return; }
+    const noGain = trim && average > trim.average * 0.95;
     if (noGain && !trim.again) { trim.again = true; return; }
     const useless = noGain;
     if (useless) { this.dynamic = trim.from; this.rest = this.patience; this.patience = Math.min(this.patience * 2, 60); }
     this.trim = null;
-    if (auto && (far || (useless && !trim.late) || !v.steady || this.dynamic < 0.8) && this.settings.stepDown()) this.dynamic = 1;
+    if (auto && (far || useless || !v.steady || this.dynamic < 0.8) && this.settings.stepDown()) this.dynamic = 1;
     else if (v.steady && !useless && !this.rest && this.dynamic > 0.5) {
-      this.trim = { average, late: uneven ? late : 0, from: this.dynamic };
+      this.trim = { average, from: this.dynamic };
       this.dynamic = Math.max(this.dynamic * clamp(Math.sqrt((budget * 0.9) / average), 0.75, 0.92), 0.5);
     }
     if (this.dynamic !== this.drawn) this.resize();
