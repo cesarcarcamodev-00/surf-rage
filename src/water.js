@@ -166,6 +166,28 @@ void main(){
   gl_FragColor=vec4(min(col,vec3(18.)),max(alpha,fog));
 }`;
 
+/** Water for the N64 look: light worked out per corner, one blurry picture sliding twice over the waves, no mirror. */
+const PLAIN_VERT = VERT.replace('varying vec4 vRefl;', 'varying vec4 vRefl; varying float vLight; uniform vec3 uSun;')
+  .replace('  gl_Position', '  vLight=clamp(dot(waveNormal(g,att),uSun),0.,1.);\n  gl_Position');
+const PLAIN_FRAG = /* glsl */`
+${TERRAIN_GLSL}
+uniform vec2 uSimCenter; uniform float uTime,uFog; uniform sampler2D tSim,tFoam; uniform vec3 uHorizon,uDeep,uMid,uShallow,uFoamCol;
+varying vec2 vGrid; varying vec3 vWorld; varying float vCrest,vLight;
+void main(){
+  vec3 toCam=cameraPosition-vWorld; float dist=length(toCam), depth=max(vWorld.y-terrainHeight(vWorld.xz),0.);
+  vec2 su=(vWorld.xz-uSimCenter)/${SIM_SIZE}.+.5; vec4 sim=max(abs(su.x-.5),abs(su.y-.5))<.497?texture2D(tSim,su):vec4(0.);
+  float net=smoothstep(.3,.75,texture2D(tFoam,vGrid*.03+uTime*vec2(.012,.007)).r)*.6+smoothstep(.3,.75,texture2D(tFoam,vGrid.yx*.045-uTime*vec2(.009,.013)).r)*.4;
+  vec3 col=mix(mix(uDeep,uMid,clamp(vCrest*.8+.4,0.,1.)),uShallow,exp(-depth*.3));
+  col*=.1+1.25*smoothstep(.5,1.,vLight);
+  col=mix(col,uHorizon,.4*pow(1.-max(toCam.y/dist,0.),4.));
+  col+=uShallow*(net-.25)*.55*smoothstep(320.,30.,dist)+uShallow*clamp(sim.r*1.6,-.3,.5);
+  col=max(col,0.)*(1.-sim.a*.55);
+  float foam=max(smoothstep(.22,.5,sim.b*(.6+net)),smoothstep(1.1,.3,depth+.5*sin(uTime*1.3+vGrid.x*.2)));
+  col=mix(col,uFoamCol*(.5+.5*vLight),foam*.9);
+  col=mix(col,uHorizon,1.-exp(-uFog*uFog*dist*dist));
+  gl_FragColor=vec4(col,smoothstep(0.,1.6,depth)*.35+.65*smoothstep(0.,.25,depth));
+}`;
+
 export class Water {
   constructor(scene, terrain, sky) {
     this.sim = new RippleSim();
@@ -185,6 +207,8 @@ export class Water {
     this.mesh = new THREE.Mesh(this.grids.medium = this.#grid(1), new THREE.ShaderMaterial({
       uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, transparent: true, side: THREE.DoubleSide,
     }));
+    this.full = this.mesh.material;
+    this.plain = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: PLAIN_VERT, fragmentShader: PLAIN_FRAG, transparent: true, side: THREE.DoubleSide });
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 1;
     this.mesh.layers.set(1);
@@ -213,6 +237,8 @@ export class Water {
 
   /** Depth decides colour, foam and wave height, so the water has to know the ground of the current track. */
   setTerrain(terrain) { this.uniforms.uTerrain.value = terrain.texture; }
+
+  setPlain(plain) { this.mesh.material = plain ? this.plain : this.full; }
 
   setQuality(reflections, detail) {
     this.mirrorScale = MIRROR[reflections];

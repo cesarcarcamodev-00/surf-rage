@@ -134,7 +134,7 @@ Each device simulates its own bike, so steering never waits for the network. The
 Open Settings from the menu or the pause screen. Choices are saved in the browser.
 
 - **Language**: English or Spanish, here or with the button on the menu.
-- **Look**: Film sunset (low golden sun, the default), Film day (natural afternoon with haze) or Bright. In the film looks riders and bikes get wet from spray, landings and falls, and dry slowly.
+- **Look**: Film sunset (low golden sun, the default), Film day (natural afternoon with haze), Bright or N64 (about 240 lines of big pixels, 15 bit colour, thick haze and plain water; it ignores the quality settings). In the film looks riders and bikes get wet from spray, landings and falls, and dry slowly.
 - **Auto** starts from what the graphics card looks capable of and steps down if frames are slow. It never steps up past High. It remembers where it ended; press Auto again to start over.
 - **Lowest** is for phones that struggle: simpler models, fewer plants, a still sky and no shadows or reflections.
 - **Low, Medium, High** suit integrated graphics up to mid-range cards.

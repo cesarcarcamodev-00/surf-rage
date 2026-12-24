@@ -17,7 +17,7 @@ const BRIGHT = {
   // Spray
   uSprayLow: [0.72, 0.88, 1], uSprayHigh: [1.02, 1.02, 1],
   // Lens. film: 0 keeps the punchy curve, 1 uses a film curve with the grade below.
-  uFilm: 0, uExposure: 1, uSaturation: 1, uShadowTint: [1, 1, 1], uLightTint: [1, 1, 1], uOlive: 0, uGrain: 0, uFringe: 0, bloom: [0.16, 0.6, 1.5],
+  uRetro: 0, uFilm: 0, uExposure: 1, uSaturation: 1, uShadowTint: [1, 1, 1], uLightTint: [1, 1, 1], uOlive: 0, uGrain: 0, uFringe: 0, bloom: [0.16, 0.6, 1.5],
 };
 
 const FILM_DAY = {
@@ -40,7 +40,15 @@ const FILM_SUNSET = {
   uFilm: 1, uExposure: 1.42, uSaturation: 1.18, uShadowTint: [0.92, 0.99, 1.09], uLightTint: [1.05, 0.995, 0.92], uOlive: 0.5, uGrain: 0.034, uFringe: 0.0007, bloom: [0.17, 0.7, 1.9],
 };
 
-export const LOOKS = { bright: ['Bright', BRIGHT], day: ['Film day', FILM_DAY], sunset: ['Film sunset', FILM_SUNSET] };
+/** A 1996 console: few big pixels, 15 bit colour, thick haze, plain water and light. */
+const N64 = {
+  ...BRIGHT, uRetro: 1, sunDir: [0.58, 0.62, 0.45], horizon: [0.55, 0.74, 0.92], fog: 0.0026,
+  sunLight: [0xfff0d0, 2.7], fill: [0xdfe8ff, 1.5], environment: 0.12,
+  uZenith: [0.06, 0.24, 0.72], uGlowAmount: [0.1, 0.2, 0],
+  uDeep: [0.004, 0.045, 0.19], uMid: [0.01, 0.13, 0.36], uShallow: [0.05, 0.42, 0.52], uFoamCol: [0.92, 0.97, 1],
+};
+
+export const LOOKS = { bright: ['Bright', BRIGHT], day: ['Film day', FILM_DAY], sunset: ['Film sunset', FILM_SUNSET], n64: ['N64', N64] };
 
 export const SUN_DIR = new Vector3(...BRIGHT.sunDir).normalize();
 export const HORIZON = new Color(...BRIGHT.horizon);
@@ -57,6 +65,6 @@ export function setLook(name) {
   const look = LOOKS[name][1];
   SUN_DIR.set(...look.sunDir).normalize();
   HORIZON.setRGB(...look.horizon);
-  for (const [key, u] of Object.entries(lookUniforms)) if (Array.isArray(look[key])) u.value.set(...look[key]); else u.value = look[key];
+  for (const [key, u] of Object.entries(lookUniforms)) if (Array.isArray(look[key])) u.value.set(...look[key]); else u.value = look[key] ?? 0;
   return look;
 }

@@ -37,6 +37,8 @@ const PRESETS = {
   ultra: level(100, 4, 'high', 'high', 'high', 'high', 'high', 'high'),
   extreme: level(150, 8, 'ultra', 'ultra', 'ultra', 'ultra', 'ultra', 'ultra'),
 };
+/** The N64 look brings its own: `lines` is the picture height it aims for, or the width when upright. */
+const RETRO = { ...level(100, 0, 'off', 'lowest', 'low', 'off', 'low', 'low', false), droplets: false, rush: false, lines: 240 };
 /** Auto walks down this list until the game runs smoothly. */
 const AUTO = [PRESETS.high, PRESETS.medium, level(75, 2, 'low', 'medium', 'low', 'low', 'medium', 'medium'), PRESETS.low, level(50, 0, 'off', 'low', 'low', 'off', 'low', 'low', false), PRESETS.lowest];
 const PRESET_NAMES = [['auto', 'Auto'], ['lowest', 'Lowest'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra'], ['extreme', 'Extreme']];
@@ -68,6 +70,9 @@ export class Settings {
     this.#build();
     this.#show();
   }
+
+  /** What to draw with. The player's own choices stay untouched while a look overrules them. */
+  get graphics() { return this.values.look === 'n64' ? { ...this.values, ...RETRO } : this.values; }
 
   #fill() {
     const { preset } = this.values;

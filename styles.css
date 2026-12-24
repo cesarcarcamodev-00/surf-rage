@@ -3,6 +3,7 @@
 *{box-sizing:border-box;margin:0}
 html,body{height:100%;overflow:hidden;background:#1487c4;color:var(--white);font:500 16px/1.4 var(--text)}
 canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+.retro #view{image-rendering:pixelated}
 button{font:inherit;color:inherit;border:0;cursor:pointer}
 button:focus-visible{outline:3px solid var(--white);outline-offset:3px}
 kbd{font:700 13px/1 var(--text);background:#fff;color:var(--ink);padding:5px 8px;border-radius:5px;display:inline-block;box-shadow:0 2px 0 #9cc4d6}

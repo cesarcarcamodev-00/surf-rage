@@ -22,7 +22,7 @@ export const SPANISH = {
   'Start race': 'Correr', 'Race friends': 'Con amigos', Settings: 'Ajustes', Ride: 'Conducir', 'Kick left, right': 'Patada izq., der.', 'Kick nearest': 'Patada al rival',
   Space: 'Espacio', 'Camera, FPS': 'Cámara, FPS', 'Change look': 'Cambiar imagen', 'Sound, music': 'Sonido, música',
   // Settings
-  Language: 'Idioma', 'Phone controls': 'Controles del teléfono', Look: 'Imagen', 'The film looks have natural colours, haze and a little grain.': 'Las imágenes de cine tienen colores naturales, bruma y un poco de grano.',
+  Language: 'Idioma', 'Phone controls': 'Controles del teléfono', Look: 'Imagen', 'The film looks have natural colours, haze and a little grain. N64 has simple graphics of its own, whatever the quality.': 'Las imágenes de cine tienen colores naturales, bruma y un poco de grano. N64 usa sus propios gráficos sencillos, sea cual sea la calidad.',
   Quality: 'Calidad', 'Auto lowers quality until the race runs smoothly. Ultra and Extreme are for a dedicated graphics card.': 'Auto baja la calidad hasta que la carrera va fluida. Ultra y Extrema son para tarjetas gráficas dedicadas.',
   Graphics: 'Gráficos', 'Effects and display': 'Efectos y pantalla', 'Uses the nearest rate that fits your screen evenly. Lower keeps a phone cooler.': 'Usa la velocidad más cercana que encaja con tu pantalla. Más baja calienta menos el teléfono.',
   'Camera and sound': 'Cámara y sonido', Done: 'Listo', Bright: 'Brillante', 'Film day': 'Cine de día', 'Film sunset': 'Cine al atardecer',

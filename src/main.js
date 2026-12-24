@@ -116,7 +116,7 @@ class Game {
     });
   }
 
-  #dressStage() { const v = this.settings.values; this.world.setTreeRange(v.scenery); this.world.setScenery(v.scenery, v.shadows === 'ultra'); }
+  #dressStage() { const v = this.settings.graphics; this.world.setTreeRange(v.scenery); this.world.setScenery(v.scenery, v.shadows === 'ultra'); }
 
   /** Makes a track the current one, building it the first time. */
   #setStage(i) {
@@ -149,10 +149,12 @@ class Game {
   }
 
   resize() {
-    const w = innerWidth || 1280, h = innerHeight || 720, v = this.settings.values, gl = this.renderer.getContext();
+    const w = innerWidth || 1280, h = innerHeight || 720, v = this.settings.graphics, gl = this.renderer.getContext();
     const samples = Math.min(v.antialiasing, this.renderer.capabilities.maxSamples), limit = gl.getParameter(gl.MAX_RENDERBUFFER_SIZE);
     let scale = (devicePixelRatio * v.resolution * this.dynamic) / 100;
     if (v.preset === 'auto') scale = Math.min(scale, 1.5);
+    // Whole screen pixels per big pixel, so all of them come out the same size.
+    if (v.lines) scale = devicePixelRatio / Math.max(1, Math.round((Math.min(w, h) * devicePixelRatio) / v.lines));
     this.drawn = this.dynamic;
     this.scale = Math.min(scale, limit / w, limit / h, Math.sqrt(MAX_PIXELS / (w * h)));
     this.renderer.setPixelRatio(this.scale);
@@ -167,11 +169,12 @@ class Game {
   }
 
   #applySettings() {
-    const v = this.settings.values;
+    const v = this.settings.graphics;
     if (this.look !== v.look) {
       this.look = v.look;
       const look = setLook(v.look);
-      this.sky.applyLook(look); this.post.applyLook(look); this.water.uniforms.uFog.value = look.fog;
+      this.sky.applyLook(look); this.post.applyLook(look); this.water.uniforms.uFog.value = look.fog; this.water.setPlain(look.uRetro);
+      document.body.classList.toggle('retro', !!look.uRetro);
     }
     this.water.setQuality(v.reflections, v.water);
     this.sky.setShadows(v.shadows, this.renderer.capabilities.maxTextureSize);
@@ -188,7 +191,7 @@ class Game {
     if (v.language !== this.language) { this.language = v.language; setLanguage(v.language); this.hud.refresh(); document.getElementById('language').textContent = LANGUAGES[v.language === 'en' ? 'es' : 'en']; }
     document.body.classList.toggle('show-fps', v.fps);
     // Resizing reallocates every buffer, so leave it alone while a slider is dragged.
-    const size = [v.preset === 'auto', v.resolution, v.antialiasing, v.reflections].join();
+    const size = [v.preset === 'auto', v.resolution, v.antialiasing, v.reflections, v.lines].join();
     if (size !== this.sizeKey) { this.sizeKey = size; this.dynamic = 1; this.resize(); }
     this.settle = this.slowWindows = 0; this.samples = []; this.trim = null; this.rest = 0; this.patience = 6;
   }
@@ -209,8 +212,8 @@ class Game {
    * It never climbs back during a race, because hunting is itself a stutter.
    */
   #holdFrameRate(ms) {
-    const v = this.settings.values, auto = v.preset === 'auto';
-    if (document.hidden || this.paused || ms <= 0 || ms > 250 || (!v.steady && !auto)) return;
+    const v = this.settings.graphics, auto = v.preset === 'auto';
+    if (document.hidden || this.paused || ms <= 0 || ms > 250 || (!v.steady && !auto) || v.lines) return;
     this.settle += ms;
     if (this.settle < 600) return;
     this.samples.push(ms);
@@ -240,7 +243,7 @@ class Game {
 
   /** Draws every model, material and level once while loading, so none of it hitches mid-race. */
   #warmUp() {
-    const hidden = [], v = this.settings.values;
+    const hidden = [], v = this.settings.graphics;
     this.scene.traverse((o) => { if (o.isMesh) { hidden.push([o, o.frustumCulled, o.visible]); o.frustumCulled = false; o.visible = true; } });
     for (const level of [-1, 0, 1, 2]) {
       for (const r of this.racers) { r.setDetail(level === 0); r.setLevel(level); }
@@ -527,7 +530,7 @@ class Game {
       }
     }
     this.events.length = 0;
-    const tier = this.settings.values.riders, modest = tier === 'lowest' || tier === 'low';
+    const tier = this.settings.graphics.riders, modest = tier === 'lowest' || tier === 'low';
     this.view.setFromProjectionMatrix(this.viewMatrix.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse));
     for (const r of this.racers) {
       const d = r.view.distanceTo(cam);
@@ -605,11 +608,11 @@ class Game {
   render(dt) {
     wetTime.value = this.viewTime % 1000;
     this.sky.update(this.viewTime, this.focus, this.camera);
-    this.renderer.shadowMap.needsUpdate = this.settings.values.shadows !== 'off' || !this.sky.sun.shadow.map;
+    this.renderer.shadowMap.needsUpdate = this.settings.graphics.shadows !== 'off' || !this.sky.sun.shadow.map;
     this.water.update(this.renderer, this.camera, this.focus, this.racers, dt);
     const u = this.post.uniforms, p = this.player;
-    u.uWet.value = this.state === 'race' && this.settings.values.droplets ? this.wet : 0;
-    u.uRush.value = this.state === 'race' && this.settings.values.rush ? damp(u.uRush.value, p.boosting ? 1 : clamp((p.speed - 24) / 40, 0, 0.3), 5, dt) : 0;
+    u.uWet.value = this.state === 'race' && this.settings.graphics.droplets ? this.wet : 0;
+    u.uRush.value = this.state === 'race' && this.settings.graphics.rush ? damp(u.uRush.value, p.boosting ? 1 : clamp((p.speed - 24) / 40, 0, 0.3), 5, dt) : 0;
     u.uFlash.value = this.flash; u.uTime.value = this.viewTime;
     this.post.composer.render(dt);
   }

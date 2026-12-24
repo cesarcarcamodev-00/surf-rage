@@ -16,10 +16,10 @@ export function createPost(renderer, scene, camera) {
   bloom.setSize = (w, h) => setSize(Math.ceil(w / 2), Math.ceil(h / 2));
   composer.addPass(bloom);
   const lens = new ShaderPass(new THREE.ShaderMaterial({
-    uniforms: { tDiffuse: { value: null }, uWet: { value: 0 }, uRush: { value: 0 }, uTime: { value: 0 }, uAspect: { value: 1 }, uFlash: { value: 0 }, ...pickKeys(lookUniforms, 'uFilm uExposure uSaturation uShadowTint uLightTint uOlive uGrain uFringe') },
+    uniforms: { tDiffuse: { value: null }, uWet: { value: 0 }, uRush: { value: 0 }, uTime: { value: 0 }, uAspect: { value: 1 }, uFlash: { value: 0 }, ...pickKeys(lookUniforms, 'uFilm uExposure uSaturation uShadowTint uLightTint uOlive uGrain uFringe uRetro') },
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }',
     fragmentShader: /* glsl */`
-      varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uWet,uRush,uTime,uAspect,uFlash,uFilm,uExposure,uSaturation,uOlive,uGrain,uFringe; uniform vec3 uShadowTint,uLightTint;
+      varying vec2 vUv; uniform sampler2D tDiffuse; uniform float uWet,uRush,uTime,uAspect,uFlash,uFilm,uExposure,uSaturation,uOlive,uGrain,uFringe,uRetro; uniform vec3 uShadowTint,uLightTint;
       vec3 h3(vec2 p){ vec3 q=vec3(dot(p,vec2(127.1,311.7)),dot(p,vec2(269.5,183.3)),dot(p,vec2(419.2,371.9))); return fract(sin(q)*43758.5453); }
       vec2 drops(vec2 uv,float scale,float amount){
         vec2 g=uv*scale; g.y+=uTime*.05*scale*.2; vec2 id=floor(g); vec3 r=h3(id+scale);
@@ -62,6 +62,12 @@ export function createPost(renderer, scene, camera) {
         col=mix(col*12.92,1.055*pow(max(col,vec3(1e-5)),vec3(1./2.4))-.055,step(.0031308,col));
         if(uFilm>.5){
           float t=fract(uTime*7.31)*91.; float n=speck(gl_FragCoord.xy+t)+speck(gl_FragCoord.xy+t+37.)-1.; col+=n*uGrain*(1.-.65*dot(col,vec3(.333)));
+        }
+        if(uRetro>.5){
+          // 5 bits per colour, with the dots that hide the steps between them.
+          vec2 p=mod(floor(gl_FragCoord.xy),4.), q=mod(p,2.), k=floor(p*.5);
+          float dots=(4.*mod(2.*q.x+3.*q.y,4.)+mod(2.*k.x+3.*k.y,4.)+.5)/16.;
+          col=min(floor(col*31.+dots),31.)/31.;
         }
         gl_FragColor=vec4(col,1.);
       }`,
