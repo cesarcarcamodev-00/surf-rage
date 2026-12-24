@@ -39,7 +39,7 @@ Easy rivals wait for you, never dodge, and forgive bad timing. Normal rivals wai
 
 ## Staying on course
 
-Swinging wide past the cones is fine for a moment. After a second off the track a small curve appears and runs down; get back within its 3 seconds, or you are put back where you left. The time returns while you ride on the track. Coming back more than 30 m further along than you rode is a shortcut, and puts you back as well. **R** also returns you to where you left. The clock waits two seconds after a kick. Computer rivals are exempt: they follow the track. The values are in `OFF_COURSE` in `src/racer.js`.
+A low, see-through band on the water joins the cones, red on the left and yellow on the right, so the limits show through every bend. Swinging wide past the cones is fine for a moment. After a second off the track a small curve appears and runs down; get back within its 3 seconds, or you are put back where you left. The time returns while you ride on the track. Coming back more than 30 m further along than you rode is a shortcut, and puts you back as well. **R** also returns you to where you left. The clock waits two seconds after a kick. Computer rivals are exempt: they follow the track. The values are in `OFF_COURSE` in `src/racer.js`.
 
 After a fall outside the cones, or one that leaves the bike facing the wrong way, you start again on the track, level with where you crashed and facing forwards. A fall on a shortcut gains nothing.
 

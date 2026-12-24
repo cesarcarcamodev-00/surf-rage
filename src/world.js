@@ -4,11 +4,11 @@ import { clamp, createRandom, damp, fbm, smoothstep, valueNoise } from './Helper
 import { loft, resampleTable, tint } from './Helpers/GeometryHelpers.js';
 import { buildBush, buildFern, buildPalm } from './Helpers/PlantHelpers.js';
 import { buildRock } from './Helpers/RockHelpers.js';
-import { BUMP_GLSL, NOISE_GLSL, patchMaterial, ROCK_GLSL } from './Helpers/ShaderHelpers.js';
+import { BUMP_GLSL, NOISE_GLSL, patchMaterial, ROCK_GLSL, TERRAIN_GLSL } from './Helpers/ShaderHelpers.js';
 import { createBannerTexture, createLeafTexture } from './Helpers/TextureHelpers.js';
 import { addCity, cityHeight, createCityGround } from './city.js';
 import { CONES } from './tracks.js';
-import { waveUniforms } from './waves.js';
+import { WAVES_GLSL, waveUniforms } from './waves.js';
 
 export const BRIGHT = ['#ff2d78', '#ffd21f', '#00d5c8', '#ff7a1a', '#7b4dff', '#35d04a', '#ffffff', '#1e8bff'];
 const TERRAIN_SIZE = 1400, TERRAIN_RES = 512;
@@ -191,6 +191,7 @@ export class World {
     this.#leaves();
     if (track.city) this.animate = addCity(this); else this.#vegetation();
     this.#buoys();
+    this.#limits();
     this.#ramps();
     this.#arch();
     this.#boats();
@@ -332,6 +333,47 @@ export class World {
     this.buoyMesh.castShadow = true;
     this.buoyMesh.frustumCulled = false;
     this.scene.add(this.buoyMesh);
+  }
+
+  /** A low, see-through band standing on the water from cone to cone, in the colour of its side. A flat line would vanish from the low camera. */
+  #limits() {
+    const { course } = this, pos = [], side = [], index = [], steps = Math.floor(course.length / 2.5);
+    for (const s of [-1, 1]) {
+      const line = [];
+      for (let i = 0; i < steps; i++) {
+        const p = course.at((i / steps) * course.length, s * CONES);
+        // Inside a tight corner the offset line would fold over itself.
+        if (course.nearest(p.x, p.z).distance > CONES - 0.4) line.push(p);
+      }
+      const first = pos.length / 3, n = line.length;
+      line.forEach((p, i) => {
+        const k = first + i * 2, m = first + ((i + 1) % n) * 2;
+        for (const top of [0, 1]) { pos.push(p.x, 0, p.z); side.push(top, s); }
+        index.push(k, m, k + 1, k + 1, m, m + 1);
+      });
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('side', new THREE.Float32BufferAttribute(side, 2)); g.setIndex(index);
+    const mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      uniforms: { ...waveUniforms, ...this.terrain.uniforms }, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+      vertexShader: /* glsl */`
+        ${WAVES_GLSL}
+        ${TERRAIN_GLSL}
+        attribute vec2 side; varying vec2 vSide; varying float vFar;
+        void main(){
+          vec3 p=vec3(position.x,0.,position.z)+waveDisplace(position.xz,waveAtt(-terrainHeight(position.xz)));
+          vFar=distance(p,cameraPosition);
+          // Never lower than a few pixels, however far away.
+          p.y+=side.x*max(.9,vFar*.02)-.08; vSide=side;
+          // Drawn slightly closer to the eye, so the coarser waves far out do not cut through it.
+          vec4 v=viewMatrix*vec4(p,1.); v.xyz*=.97; gl_Position=projectionMatrix*v;
+        }`,
+      fragmentShader: /* glsl */`
+        varying vec2 vSide; varying float vFar;
+        void main(){ gl_FragColor=vec4(vSide.y>0.?vec3(2.4,.2,.16):vec3(2.,1.35,.12),(pow(1.-vSide.x,1.6)*.5+smoothstep(.35,.1,vSide.x)*.35)*mix(.45,1.,smoothstep(8.,70.,vFar))*smoothstep(380.,180.,vFar)); }`,
+    }));
+    mesh.frustumCulled = false; mesh.renderOrder = 2; mesh.layers.set(1);
+    this.scene.add(mesh);
   }
 
   #ramps() {
