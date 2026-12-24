@@ -55,6 +55,13 @@ export class TouchControls {
 
   #holds(action) { return [...this.thumbs.values()].some((t) => t.hold === action); }
 
+  /** Boost ran out: a thumb that pressed Go twice only holds the gas now, so new boost waits for another double tap. */
+  boostEmpty() {
+    if (this.autoGo || !this.#holds('boost')) return;
+    for (const thumb of this.thumbs.values()) if (thumb.hold === 'boost') thumb.hold = 'go';
+    this.#showDown();
+  }
+
   #showDown() {
     const thumbs = [...this.thumbs.values()];
     for (const [id, action] of Object.entries(BUTTONS)) $(id).classList.toggle('down', thumbs.some((t) => t.over === action || (t.hold === action && action !== 'kick')));

@@ -420,6 +420,8 @@ class Game {
     this.viewTime = this.time - STEP + this.accum;
     waveUniforms.uTime.value = this.viewTime;
     this.world.update(this.viewTime, dt, this.focus);
+    // Before anything new is earned in this step.
+    if (p.boost <= 0) this.touch.boostEmpty();
     this.cells.update(this.viewTime, dt, p, (c) => { if (this.state !== 'race') return; this.boosts.earn(c.lift ? 'skyCell' : 'cell'); this.sound.pickup(); });
     this.boosts.update(dt);
     for (const r of this.racers) r.update(dt, this.accum / STEP, this.racers);

@@ -84,7 +84,7 @@ If the first push came before step 2, open the Actions tab and run **Publish gam
 Host the folder on an https address (GitHub Pages works) and open it in the phone's browser. Hold the phone upright or sideways; the camera and buttons adapt.
 
 - Hold **Go** to ride. The gas stays on for half a second after you let go. Use the left and right buttons to turn.
-- **Kick** hits the nearest rival and lights up when one is in reach. Press **Go** twice quickly and hold to boost: **Go** has a gold edge when there is boost to use, and turns gold while boosting. The turquoise arc under the bike shows how much boost is left; it brightens while boosting and is hidden when there is none. If you are already riding, lift and press again.
+- **Kick** hits the nearest rival and lights up when one is in reach. Press **Go** twice quickly and hold to boost. Boost you earn while holding keeps it going; once it runs empty, press twice again. **Go** has a gold edge when there is boost to use, and turns gold while boosting. The turquoise arc under the bike shows how much boost is left; it brightens while boosting and is hidden when there is none. If you are already riding, lift and press again.
 - To kick, lift your thumb from **Go**, tap **Kick** and come back: the bike does not slow down. Sliding from **Go** onto **Kick** works too, and keeps a boost going.
 - Settings, Steering, can swap the arrows for a **Joystick**: put your left thumb anywhere in the lower left corner and slide it sideways; the farther, the sharper the turn. Or steer by tilting the phone like a steering wheel, with its own sensitivity. Set Speed to **Rides by itself** to free a thumb: **Brake** and **Boost** buttons then replace **Go**.
 
