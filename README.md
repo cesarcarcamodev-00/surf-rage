@@ -33,7 +33,7 @@ A kick only counts if the boot reaches the other rider. Where it lands matters: 
 
 - **Perfect kick**: kick while level with a rival. The Kick sign turns gold. It hits almost twice as hard as an ordinary kick and cannot be dodged. A kick far from level does little and makes you wobble.
 - **Counter**: a rival about to kick you turns the sign red. Kick towards them before the boot lands: you take no hit, they lose their balance, and your kick lands with full force. Against friends there is no warning; whoever kicks back within the first moment of the other's kick wins.
-- **Drift**: hold a hard turn and the bike starts to slide and charge. A small curved bar under the bike fills up: blue while it charges, gold when it is full, pink just before it is lost. Steer out while it is gold for the longest burst of speed. Hold on too long and you lose speed instead.
+- **Drift**: hold a hard turn and the bike starts to slide and charge. A small circle beside the rider fills up: blue while it charges, gold when it is full, pink just before it is lost. Steer out while it is gold for the longest burst of speed. Hold on too long and you lose speed instead.
 
 Easy rivals wait for you, never dodge, and forgive bad timing. Normal rivals wait a little, chase when you pull away, and sometimes dodge. Hard rivals never wait, chase hardest, and also counter. The values are in `src/skills.js` and at the top of `src/main.js`.
 
@@ -84,7 +84,7 @@ If the first push came before step 2, open the Actions tab and run **Publish gam
 Host the folder on an https address (GitHub Pages works) and open it in the phone's browser. Hold the phone upright or sideways; the camera and buttons adapt.
 
 - Hold **Go** to ride. The gas stays on for half a second after you let go. Use the left and right buttons to turn.
-- **Kick** hits the nearest rival and lights up when one is in reach. Press **Go** twice quickly and hold to boost: **Go** has a gold edge when there is boost to use, and turns gold while boosting. If you are already riding, lift and press again.
+- **Kick** hits the nearest rival and lights up when one is in reach. Press **Go** twice quickly and hold to boost: **Go** has a gold edge when there is boost to use, and turns gold while boosting. The gold arc under the bike shows how much boost is left; it brightens while boosting and is hidden when there is none. If you are already riding, lift and press again.
 - To kick, lift your thumb from **Go**, tap **Kick** and come back: the bike does not slow down. Sliding from **Go** onto **Kick** works too, and keeps a boost going.
 - Settings can steer by tilting the phone like a steering wheel instead, and has tilt sensitivity. Set Speed to **Rides by itself** to free a thumb: **Brake** and **Boost** buttons then replace **Go**.
 

@@ -6,6 +6,8 @@ import { ordinalEnding, t } from './i18n.js';
 
 // Nicknames are full size up to this many metres away, and gone beyond the second.
 const TAG_RANGE = [12, 150];
+// Boost out of 100 from which it is shown as ready.
+const BOOST_READY = 8;
 
 const $ = (id) => document.getElementById(id);
 
@@ -81,7 +83,7 @@ export class Hud {
     const touch = $('touchKick').classList;
     touch.toggle('ready', !!(left || right || from)); touch.toggle('level', can && !from && level(p.findTarget(game.racers, 0))); touch.toggle('threat', !!from);
     this.#set('touchKick', label(from)); this.#set('kickTextL', label(from === 1)); this.#set('kickTextR', label(from === -1));
-    for (const id of ['touchBoost', 'touchGo']) $(id).classList.toggle('ready', p.boost > 8);
+    for (const id of ['touchBoost', 'touchGo']) $(id).classList.toggle('ready', p.boost > BOOST_READY);
 
     this.tick = (this.tick || 0) + 1;
     if (this.tick % 4 === 0) this.#drawMap(game);
@@ -112,12 +114,26 @@ export class Hud {
       el.hidden = !at;
       if (at) el.style.transform = `translate(${at[0].toFixed(1)}px,${at[1].toFixed(1)}px) translate(-50%,-100%) scale(${Math.min(Math.max(TAG_RANGE[0] / far, 0.7), 1).toFixed(2)})`;
     }
-    const { held } = p.drift, bar = $('drift'), at = held > DRIFT.slide && toScreen(this.#at.copy(p.view).addScaledVector(p.Z, -1.7), camera);
-    bar.classList.toggle('on', !!at);
+    this.#showDrift(p, camera); this.#showBoost(p, camera);
+  }
+
+  /** A small circle beside the rider that fills up while the bike slides. */
+  #showDrift(p, camera) {
+    const { held } = p.drift, ring = $('drift'), at = held > DRIFT.slide && toScreen(this.#at.copy(p.view).setY(p.view.y + 1.35), camera);
+    ring.classList.toggle('on', !!at);
     if (!at) return;
-    bar.dataset.stage = driftStage(held);
-    bar.style.transform = `translate(${at[0].toFixed(1)}px,${(at[1] + 12).toFixed(1)}px) translateX(-50%)`;
+    ring.dataset.stage = driftStage(held);
+    ring.style.transform = `translate(${(at[0] + 34).toFixed(1)}px,${at[1].toFixed(1)}px) translateY(-50%)`;
     $('driftFill').style.strokeDashoffset = (1 - driftCharge(held)).toFixed(3);
+  }
+
+  /** A thin arc under the bike with the boost left. Hidden when there is none worth using. */
+  #showBoost(p, camera) {
+    const arc = $('boostArc').classList, using = p.boosting && p.burst <= 0, at = p.riding && (p.boost > BOOST_READY || using) && toScreen(this.#at.copy(p.view).addScaledVector(p.Z, -1.7), camera);
+    arc.toggle('on', !!at); arc.toggle('using', !!at && using); arc.toggle('ready', p.boost > BOOST_READY);
+    if (!at) return;
+    $('boostArc').style.transform = `translate(${at[0].toFixed(1)}px,${(at[1] + 12).toFixed(1)}px) translateX(-50%)`;
+    $('boostFill').style.strokeDashoffset = (1 - p.boost / 100).toFixed(3);
   }
 
   #drawMap(game) {

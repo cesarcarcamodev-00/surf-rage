@@ -47,7 +47,7 @@ export const SPANISH = {
   Paused: 'Pausa', Resume: 'Seguir', 'Quit race': 'Salir', 'Ways to earn boost': 'Cómo ganar turbo',
   'Kick rivals, and knock them off for more': 'Patea a los rivales, y derríbalos para ganar más', 'Get even with whoever hit you last': 'Véngate del último que te golpeó',
   'Kick when level with a rival: the Kick sign turns gold': 'Patea cuando vayas a la par de un rival: Patada se pone dorada', 'Counter: kick back when the sign turns red': 'Contra: devuelve la patada cuando la señal se pone roja',
-  'Drift: hold a hard turn, and steer out while the bar is gold': 'Derrape: mantén un giro fuerte y endereza cuando la barra esté dorada', 'Dodge a kick or pass a rival closely': 'Esquiva una patada o adelanta rozando a un rival',
+  'Drift: hold a hard turn, and steer out while the circle is gold': 'Derrape: mantén un giro fuerte y endereza cuando el círculo esté dorado', 'Dodge a kick or pass a rival closely': 'Esquiva una patada o adelanta rozando a un rival',
   'Ride in a rival’s slipstream': 'Aprovecha el rebufo de un rival', 'Jump high, skim past buoys': 'Salta alto, pasa rozando las boyas', 'Collect glowing cells, on the water and in the air': 'Recoge celdas brillantes, en el agua y en el aire',
   'Mix different moves quickly for up to double': 'Combina jugadas distintas deprisa para ganar hasta el doble',
 };

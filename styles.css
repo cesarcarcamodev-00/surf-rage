@@ -42,7 +42,7 @@ body[data-screen=loading] #loading,body[data-screen=error] #error{display:grid}
 .call.hit{color:var(--aqua)}
 @keyframes call{0%{transform:scale(1.7) skewX(-14deg);opacity:0}14%{transform:none;opacity:1}78%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
 #warn{position:absolute;left:0;right:0;bottom:22%;text-align:center;font:italic 900 28px/1 var(--display);color:var(--sun)}
-/* Off course: the same thin curve as the drift bar, running down */
+/* Off course: the same thin curve as the boost arc, running down */
 #offCourse{position:absolute;left:50%;top:22%;transform:translateX(-50%);display:grid;justify-items:center;gap:3px;font-size:14px;font-weight:600;opacity:0;transition:opacity .25s}
 #offCourse.on{opacity:.85}
 #offCourse svg{width:72px;height:14px;fill:none;stroke:rgba(4,30,46,.4);stroke-width:3;stroke-linecap:round}
@@ -119,14 +119,21 @@ body:is([data-screen=settings],[data-screen=menu]) #fps{left:auto;right:14px;tra
 .panel h3{font-size:16px;font-weight:600;margin:14px 0 6px}
 #earn{padding-left:20px;font-size:15px;display:grid;gap:3px}
 
-/* Attached to the bikes: nicknames, and the drift bar under the player's own */
-#tags b,#drift{position:absolute;left:0;top:0;will-change:transform}
+/* Attached to the bikes: nicknames, the drift circle beside the player, and the boost arc under their bike */
+#tags b,#drift,#boostArc{position:absolute;left:0;top:0;will-change:transform}
 #tags b{font:italic 900 13px/1.2 var(--display);white-space:nowrap;opacity:.95;color:var(--bike);text-shadow:0 1px 3px rgba(0,24,40,.75)}
 /* A little lighter than the bike, or blue and purple would sink into the water. */
 @supports (color:color-mix(in srgb,red,blue)){#tags b{color:color-mix(in srgb,var(--bike) 72%,#fff)}}
-#drift{width:72px;height:14px;fill:none;stroke:rgba(4,30,46,.4);stroke-width:3;stroke-linecap:round;opacity:0;transition:opacity .15s}
-#drift.on{opacity:.8}
-#driftFill{stroke:#5cc4ff;stroke-dasharray:1 2}
+#drift,#boostArc{fill:none;stroke:rgba(4,30,46,.4);stroke-width:3;stroke-linecap:round;opacity:0;transition:opacity .2s}
+#drift{width:36px;height:36px;stroke-width:5;stroke-linecap:butt}
+#drift.on{opacity:.85}
+#driftFill{stroke:#5cc4ff;stroke-dasharray:1 2;transform:rotate(-90deg);transform-origin:center}
+#boostArc{width:72px;height:14px;overflow:visible;stroke:rgba(255,255,255,.32)}
+#boostArc.on{opacity:.8}#boostArc.using{opacity:1}
+#boostFill{stroke:var(--sun);stroke-dasharray:1 2}#boostArc.using #boostFill{stroke-width:4.5}
+#boostArc.ready #boostFill{animation:ready .7s}
+@keyframes ready{40%{stroke:#fff;stroke-width:6}}
+.touch #boostRow{display:none}
 #drift[data-stage=full] #driftFill{stroke:var(--sun)}#drift[data-stage=late] #driftFill{stroke:#ff5c93}
 
 /* Phone controls */
