@@ -160,7 +160,12 @@ body.touch[data-screen] #touchKick.threat{font-size:15px!important;padding:0}
 #touchSteer span{width:92px;height:104px;border-radius:18px;border:3px solid rgba(255,255,255,.85);background:rgba(4,30,46,.45);display:grid;place-items:center}
 #touchSteer svg{width:46px;fill:#fff;pointer-events:none}
 #touchSteer[data-side=left] .l,#touchSteer[data-side=right] .r{background:var(--aqua)}
-.tilt #touchSteer{display:none}
+.tilt #touchSteer,.stick #touchSteer,.touch:not(.stick) #touchStick{display:none}
+/* The whole corner listens; the circle only shows where the thumb is. */
+#touchStick{left:0;bottom:0;width:44vw;height:min(62vh,300px)}
+#stickBase{position:absolute;left:calc(var(--l) + 14px);bottom:var(--b);width:124px;height:124px;border-radius:50%;border:3px solid rgba(255,255,255,.6);background:rgba(4,30,46,.35);display:grid;place-items:center;pointer-events:none}
+#stickKnob{width:58px;height:58px;border-radius:50%;background:rgba(255,255,255,.75)}
+#touchStick.down #stickKnob{background:var(--aqua)}
 /* With steering buttons on the left, everything else moves to the right thumb. */
 .touch:not(.tilt) #touchKick{left:auto;right:calc(var(--r) + 134px);width:96px;height:96px}
 .touch:not(.tilt):not(.autogo) #touchKick{right:calc(var(--r) + 95px);bottom:calc(var(--b) + 95px);width:104px;height:104px}

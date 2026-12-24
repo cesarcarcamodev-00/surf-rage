@@ -29,7 +29,7 @@ export const SPANISH = {
   Auto: 'Auto', Off: 'No', Lowest: 'Mínima', Low: 'Baja', Medium: 'Media', High: 'Alta', Ultra: 'Ultra', Extreme: 'Extrema',
   Resolution: 'Resolución', '100% (native)': '100% (nativa)', Antialiasing: 'Suavizado de bordes', 'Water reflections': 'Reflejos del agua', 'Wave detail': 'Detalle de las olas', 'Bikes and riders': 'Motos y pilotos',
   Shadows: 'Sombras', Spray: 'Salpicaduras', 'Plants and rocks': 'Plantas y rocas', Glow: 'Resplandor', 'Water on the lens': 'Agua en la lente', 'Speed blur': 'Desenfoque de velocidad', 'Camera shake': 'Vibración de la cámara',
-  'Hold frame rate': 'Mantener los fps', 'FPS counter': 'Contador de FPS', 'Frame limit': 'Límite de fps', 'No limit': 'Sin límite', 'Left and right buttons': 'Botones de flechas', 'Tilt the phone': 'Inclinar el teléfono',
+  'Hold frame rate': 'Mantener los fps', 'FPS counter': 'Contador de FPS', 'Frame limit': 'Límite de fps', 'No limit': 'Sin límite', 'Left and right buttons': 'Botones de flechas', Joystick: 'Joystick', 'Tilt the phone': 'Inclinar el teléfono',
   Speed: 'Velocidad', 'Hold Go to ride': 'Mantener Gas', 'Rides by itself': 'Avanza sola', 'Field of view': 'Campo de visión', Volume: 'Volumen', Music: 'Música', 'Tilt for full turn': 'Inclinación para giro total',
   // Racing friends
   'Getting the tracks ready…': 'Preparando las pistas…', 'Connecting…': 'Conectando…', Ready: 'Listo', 'Not ready': 'No listo', Racing: 'En carrera', Cancel: 'Cancelar', 'You': 'Tú', '{0} of {1} riders': '{0} de {1} pilotos',

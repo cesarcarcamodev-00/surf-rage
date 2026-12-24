@@ -86,7 +86,7 @@ Host the folder on an https address (GitHub Pages works) and open it in the phon
 - Hold **Go** to ride. The gas stays on for half a second after you let go. Use the left and right buttons to turn.
 - **Kick** hits the nearest rival and lights up when one is in reach. Press **Go** twice quickly and hold to boost: **Go** has a gold edge when there is boost to use, and turns gold while boosting. The turquoise arc under the bike shows how much boost is left; it brightens while boosting and is hidden when there is none. If you are already riding, lift and press again.
 - To kick, lift your thumb from **Go**, tap **Kick** and come back: the bike does not slow down. Sliding from **Go** onto **Kick** works too, and keeps a boost going.
-- Settings can steer by tilting the phone like a steering wheel instead, and has tilt sensitivity. Set Speed to **Rides by itself** to free a thumb: **Brake** and **Boost** buttons then replace **Go**.
+- Settings, Steering, can swap the arrows for a **Joystick**: put your left thumb anywhere in the lower left corner and slide it sideways; the farther, the sharper the turn. Or steer by tilting the phone like a steering wheel, with its own sensitivity. Set Speed to **Rides by itself** to free a thumb: **Brake** and **Boost** buttons then replace **Go**.
 
 Browsers only allow tilt on https pages. Elsewhere the steering buttons appear by themselves.
 On an iPhone, use Share, then Add to Home Screen, to play without the browser bars.

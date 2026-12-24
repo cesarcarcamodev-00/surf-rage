@@ -22,7 +22,7 @@ const TOGGLES = { bloom: 'Glow', droplets: 'Water on the lens', rush: 'Speed blu
 const DISPLAY = { limit: { label: 'Frame limit', values: [[0, 'No limit'], [60, '60 fps'], [40, '40 fps'], [30, '30 fps']] } };
 /** Phone only. */
 const TOUCH = {
-  steering: { label: 'Steering', values: [['buttons', 'Left and right buttons'], ['tilt', 'Tilt the phone']] },
+  steering: { label: 'Steering', values: [['buttons', 'Left and right buttons'], ['stick', 'Joystick'], ['tilt', 'Tilt the phone']] },
   speed: { label: 'Speed', values: [['hold', 'Hold Go to ride'], ['auto', 'Rides by itself']] },
 };
 const RANGES = { fov: ['Field of view', 55, 95, '°'], volume: ['Volume', 0, 100, '%'], music: ['Music', 0, 100, '%'], tilt: ['Tilt for full turn', 12, 45, '°'] };
