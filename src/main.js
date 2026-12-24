@@ -173,10 +173,10 @@ class Game {
     if (this.look !== v.look) {
       this.look = v.look;
       const look = setLook(v.look);
-      this.sky.applyLook(look); this.post.applyLook(look); this.water.uniforms.uFog.value = look.fog; this.water.setPlain(look.uRetro);
+      this.sky.applyLook(look); this.post.applyLook(look); this.water.uniforms.uFog.value = look.fog;
       document.body.classList.toggle('retro', !!look.uRetro);
     }
-    this.water.setQuality(v.reflections, v.water);
+    this.water.setQuality(v.reflections, v.water, !!v.lines);
     this.sky.setShadows(v.shadows, this.renderer.capabilities.maxTextureSize);
     this.#dressStage();
     this.spray.setAmount(v.spray);
@@ -248,7 +248,7 @@ class Game {
     for (const level of [-1, 0, 1, 2]) {
       for (const r of this.racers) { r.setDetail(level === 0); r.setLevel(level); }
       this.world.setTreeDetail(level);
-      this.water.setQuality(v.reflections, level ? v.water : 'low');
+      this.water.setQuality(level ? v.reflections : 'low', level ? v.water : 'low', !!v.lines);
       this.render(1 / 60);
     }
     for (const [o, culled, visible] of hidden) { o.frustumCulled = culled; o.visible = visible; }
