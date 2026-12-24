@@ -130,7 +130,7 @@ body:is([data-screen=settings],[data-screen=menu]) #fps{left:auto;right:14px;tra
 #driftFill{stroke:#5cc4ff;stroke-dasharray:1 2;transform:rotate(-90deg);transform-origin:center}
 #boostArc{width:72px;height:14px;overflow:visible;stroke:rgba(255,255,255,.32)}
 #boostArc.on{opacity:.8}#boostArc.using{opacity:1}
-#boostFill{stroke:var(--sun);stroke-dasharray:1 2}#boostArc.using #boostFill{stroke-width:4.5}
+#boostFill{stroke:var(--aqua);stroke-dasharray:1 2}#boostArc.using #boostFill{stroke-width:4.5}
 #boostArc.ready #boostFill{animation:ready .7s}
 @keyframes ready{40%{stroke:#fff;stroke-width:6}}
 .touch #boostRow{display:none}
