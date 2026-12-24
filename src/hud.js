@@ -163,6 +163,7 @@ export class Hud {
     const { width, height } = renderer.domElement;
     $('fpsNow').textContent = Math.round((f.n * 1000) / f.sum);
     $('fpsMore').textContent = `${t('{0} ms, slowest {1} ms', (f.sum / f.n).toFixed(1), f.worst.toFixed(0))} · ${width} × ${height}`;
+    $('fpsPhone').textContent = `· ${f.worst.toFixed(0)} ms`;
     this.frames = null;
   }
 

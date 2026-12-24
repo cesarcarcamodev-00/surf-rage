@@ -140,7 +140,7 @@ Open Settings from the menu or the pause screen. Choices are saved in the browse
 - **Low, Medium, High** suit integrated graphics up to mid-range cards.
 - **Ultra, Extreme** are for dedicated cards: up to 8x antialiasing, 8K shadows with tree shadows, finer bike and rider models, full-size water mirror, four times the spray and three times the plants.
 - Resolution goes to 200%, which renders above native and scales down for a sharper picture. It is capped at about 34 megapixels.
-- **Hold frame rate** (on by default) lowers resolution when a race runs under 60 fps or the frame limit, leaving a little room for splashes. If that does not help it undoes the change and tries again later. Turn it off to keep the exact resolution you chose.
+- **Hold frame rate** (on by default) lowers resolution when a race runs under 60 fps or the frame limit, or when many single frames come late, leaving a little room for splashes. If that does not help it undoes the change and tries again later. Turn it off to keep the exact resolution you chose.
 - **Frame limit** (none on computers, 60 on phones by default) keeps a phone cooler and saves battery. It uses the nearest rate that fits the screen evenly: 40 gives 40 on a 120 Hz screen, 45 on 90 Hz, 36 on 144 Hz and 30 on 60 Hz.
 
 ## Changing the game

@@ -180,7 +180,7 @@ body.touch[data-screen] #touchKick.threat{font-size:15px!important;padding:0}
 .touch .row{margin-top:4px;gap:8px;grid-template-columns:54px 1fr}.touch .bar{height:12px}
 .touch #feed{justify-items:center;min-height:0;font-size:14px}
 .touch #calls{top:27%}.touch #offCourse{top:32%}
-.touch #fps{left:50%!important;right:auto!important;top:6px;transform:translateX(-50%)!important}.touch #fpsMore{display:none}
+.touch #fps{left:50%!important;right:auto!important;top:6px;transform:translateX(-50%)!important}.touch #fpsMore,body:not(.touch) #fpsPhone{display:none}
 .touch #segments button,.touch .segments button{padding:11px 15px}
 .touch #settings input[type=checkbox]{width:26px;height:26px}
 @media (max-height:520px){
