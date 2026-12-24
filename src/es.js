@@ -17,7 +17,7 @@ export const SPANISH = {
   // Menu
   'Eight water bikes, three laps, no rules. Kick your rivals into the sea and cross the line first.': 'Ocho motos de agua, tres vueltas, ninguna regla. Tira a tus rivales al mar a patadas y cruza la meta primero.',
   'Tilt the phone to steer.': 'Inclina el teléfono para girar.', 'Hold Go to ride.': 'Mantén Gas para avanzar.',
-  'Kick hits the nearest rival. Hold Boost to spend what you earn, and slide onto Kick to do both.': 'Patada golpea al rival más cercano. Mantén Turbo para gastar lo que ganas; desliza hasta Patada para hacer ambas cosas.',
+  'Kick hits the nearest rival.': 'Patada golpea al rival más cercano.', 'Tap Go twice and hold to boost.': 'Toca Gas dos veces y mantén para usar el turbo.', 'Hold Boost to spend what you earn.': 'Mantén Turbo para gastar lo que ganas.', '2 taps: Boost': '2 toques: Turbo',
   'Your colours': 'Tus colores', 'Your rider': 'Tu piloto', Woman: 'Mujer', Man: 'Hombre', Rivals: 'Rivales', Easy: 'Fácil', Normal: 'Normal', Hard: 'Difícil',
   'Start race': 'Correr', 'Race friends': 'Con amigos', Settings: 'Ajustes', Ride: 'Conducir', 'Kick left, right': 'Patada izq., der.', 'Kick nearest': 'Patada al rival',
   Space: 'Espacio', 'Camera, FPS': 'Cámara, FPS', 'Change look': 'Cambiar imagen', 'Sound, music': 'Sonido, música',

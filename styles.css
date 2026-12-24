@@ -138,6 +138,10 @@ body:is([data-screen=settings],[data-screen=menu]) #fps{left:auto;right:14px;tra
 #touch>button{border-radius:50%;border:3px solid rgba(255,255,255,.85);background:rgba(4,30,46,.45);font:italic 900 19px/1 var(--display);transition:transform .06s,opacity .15s}
 #touch>button.down{transform:scale(.92)}
 #touchGo{right:var(--r);bottom:var(--b);width:124px;height:124px;font-size:34px!important;background:rgba(53,190,74,.72)!important}
+#touchGo b,#touchGo small{display:block;font:inherit;pointer-events:none}#touchGo small{font-size:12px;margin-top:5px;opacity:0;transition:opacity .15s}
+#touchGo.ready{border-color:var(--sun)}#touchGo.ready small{opacity:1}
+#touchGo.ready.boosting{background:rgba(255,196,0,.9)!important;color:var(--ink)}
+.touch:not(.autogo) #touchBoost{display:none}
 #touchKick{left:var(--l);bottom:var(--b);width:108px;height:108px;font-size:24px!important;opacity:.75}
 #touchKick.ready{opacity:1;background:var(--pink)!important}
 #touchKick.level{background:var(--sun)!important;color:var(--ink);box-shadow:0 0 20px 5px var(--sun)}
@@ -152,8 +156,9 @@ body.touch[data-screen] #touchKick.threat{font-size:15px!important;padding:0}
 .tilt #touchSteer{display:none}
 /* With steering buttons on the left, everything else moves to the right thumb. */
 .touch:not(.tilt) #touchKick{left:auto;right:calc(var(--r) + 134px);width:96px;height:96px}
+.touch:not(.tilt):not(.autogo) #touchKick{right:calc(var(--r) + 95px);bottom:calc(var(--b) + 95px);width:104px;height:104px}
 .touch:not(.tilt) #touchBoost{left:auto;right:calc(var(--r) + 70px);bottom:calc(var(--b) + 114px)}
-.touch:not(.tilt) .tilt-help,.autogo .go-help{display:none}
+.touch:not(.tilt) .tilt-help,.autogo .go-help,.touch:not(.autogo) .auto-help{display:none}
 #touchBrake{display:none;left:calc(var(--l) + 102px);bottom:calc(var(--b) + 78px);width:74px;height:74px;font-size:16px!important;opacity:.75}
 .autogo #touchGo{display:none}.autogo #touchBrake{display:block}
 .touch.autogo #touchBoost{left:auto;right:var(--r);bottom:var(--b);width:124px;height:124px;font-size:28px}
@@ -201,6 +206,7 @@ body.touch[data-screen] #touchKick.threat{font-size:15px!important;padding:0}
   #touchSteer span{width:clamp(66px,22vw,96px);height:116px}
   body.touch[data-screen] #touchGo{width:116px;height:116px}
   body.touch[data-screen] #touchKick{left:auto;right:calc(var(--r) + 100px);bottom:calc(var(--b) + 128px);width:86px;height:86px;font-size:21px!important}
+  body.touch[data-screen]:not(.autogo) #touchKick{right:calc(var(--r) + 4px);bottom:calc(var(--b) + 126px);width:108px;height:108px;font-size:25px!important}
   body.touch[data-screen] #touchBoost{left:auto;right:var(--r);bottom:calc(var(--b) + 126px);width:92px;height:92px;font-size:19px}
   body.touch[data-screen].autogo #touchBoost{bottom:var(--b);width:116px;height:116px;font-size:27px}
   body.touch[data-screen] #touchBrake{left:auto;right:calc(var(--r) + 8px);bottom:calc(var(--b) + 128px);width:80px;height:80px}

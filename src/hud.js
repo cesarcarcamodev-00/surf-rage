@@ -81,7 +81,7 @@ export class Hud {
     const touch = $('touchKick').classList;
     touch.toggle('ready', !!(left || right || from)); touch.toggle('level', can && !from && level(p.findTarget(game.racers, 0))); touch.toggle('threat', !!from);
     this.#set('touchKick', label(from)); this.#set('kickTextL', label(from === 1)); this.#set('kickTextR', label(from === -1));
-    $('touchBoost').classList.toggle('ready', p.boost > 8);
+    for (const id of ['touchBoost', 'touchGo']) $(id).classList.toggle('ready', p.boost > 8);
 
     this.tick = (this.tick || 0) + 1;
     if (this.tick % 4 === 0) this.#drawMap(game);

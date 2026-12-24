@@ -3,15 +3,17 @@ import { enterFullscreen, isTouchDevice, rollFromOrientation, screenAngle } from
 
 const $ = (id) => document.getElementById(id);
 const DEAD_ZONE = 1.5;
+/** Milliseconds: the gas stays on this long after letting go, and pressing Go again this soon boosts. */
+const COAST = 500, DOUBLE_TAP = 280;
 
 /** What each button under a thumb does. */
 const BUTTONS = { touchGo: 'go', touchBoost: 'boost', touchBrake: 'brake', touchKick: 'kick' };
 
-/** Phone controls: hold to go or ride by itself, tilt or press to turn, tap to kick, hold to boost. */
+/** Phone controls: hold to go or ride by itself, tilt or press to turn, tap to kick, press Go twice and hold to boost. */
 export class TouchControls {
   constructor(settings, onKick, onNotice) {
     Object.assign(this, { settings, onKick, onNotice });
-    this.active = false; this.thumbs = new Map(); this.pad = 0; this.roll = null;
+    this.active = false; this.thumbs = new Map(); this.pad = 0; this.roll = null; this.coastUntil = 0; this.goUp = -DOUBLE_TAP;
     for (const id of Object.keys(BUTTONS)) this.#button($(id));
     this.#steerPad($('touchSteer'));
     $('touch').addEventListener('contextmenu', (e) => e.preventDefault());
@@ -23,19 +25,27 @@ export class TouchControls {
 
   /** A thumb may slide between buttons. Sliding onto Kick kicks without letting go of Go or Boost. */
   #button(el) {
-    const end = (e) => { this.thumbs.delete(e.pointerId); this.#showDown(); };
+    const end = (e) => {
+      const thumb = this.thumbs.get(e.pointerId), now = performance.now();
+      if (!thumb) return;
+      this.thumbs.delete(e.pointerId);
+      if (!this.autoGo && thumb.hold !== 'kick') { this.coastUntil = now + COAST; if (thumb.over === 'go') this.goUp = now; }
+      this.#showDown();
+    };
     el.addEventListener('pointerdown', (e) => {
       e.preventDefault(); el.setPointerCapture(e.pointerId);
       const over = BUTTONS[el.id];
-      this.thumbs.set(e.pointerId, { over, hold: over });
-      if (over === 'kick') this.onKick();
+      const twice = over === 'go' && performance.now() - this.goUp < DOUBLE_TAP;
+      this.thumbs.set(e.pointerId, { over, hold: twice ? 'boost' : over });
+      // Lifting to kick and coming back quickly is not a double tap.
+      if (over === 'kick') { this.goUp = -DOUBLE_TAP; this.onKick(); }
       this.#showDown();
     });
     el.addEventListener('pointermove', (e) => {
       const thumb = this.thumbs.get(e.pointerId), over = BUTTONS[document.elementFromPoint(e.clientX, e.clientY)?.id];
       if (!thumb || thumb.over === over) return;
       thumb.over = over;
-      if (over === 'kick') this.onKick(); else if (over) thumb.hold = over;
+      if (over === 'kick') this.onKick(); else if (over && !(over === 'go' && thumb.hold === 'boost')) thumb.hold = over;
       this.#showDown();
     });
     for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) el.addEventListener(type, end);
@@ -46,6 +56,7 @@ export class TouchControls {
   #showDown() {
     const thumbs = [...this.thumbs.values()];
     for (const [id, action] of Object.entries(BUTTONS)) $(id).classList.toggle('down', thumbs.some((t) => t.over === action || (t.hold === action && action !== 'kick')));
+    $('touchGo').classList.toggle('boosting', this.#holds('boost'));
   }
 
   /** One pad with two halves, so a thumb can slide from left to right without lifting. */
@@ -65,7 +76,7 @@ export class TouchControls {
   /** Shows the steering buttons whenever tilt is off or unavailable, and the buttons that fit the speed setting. */
   sync() { document.body.classList.toggle('tilt', this.tilting); document.body.classList.toggle('autogo', this.autoGo); }
 
-  release() { this.thumbs.clear(); this.pad = 0; this.#showDown(); }
+  release() { this.thumbs.clear(); this.pad = 0; this.coastUntil = 0; this.goUp = -DOUBLE_TAP; this.#showDown(); }
 
   /** Must run inside a tap: phones only grant full screen and motion access then. */
   async start() {
@@ -103,6 +114,6 @@ export class TouchControls {
       steer = clamp(past / (this.settings.values.tilt - DEAD_ZONE), -1, 1);
     }
     const boost = this.#holds('boost'), brake = this.#holds('brake') && !boost;
-    return { throttle: !brake && (this.autoGo || boost || this.#holds('go')) ? 1 : 0, brake: brake ? 1 : 0, boost, steer };
+    return { throttle: !brake && (this.autoGo || boost || this.#holds('go') || performance.now() < this.coastUntil) ? 1 : 0, brake: brake ? 1 : 0, boost, steer };
   }
 }
