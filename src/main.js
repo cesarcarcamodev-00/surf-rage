@@ -14,7 +14,7 @@ import { Controls } from './input.js';
 import { createPost } from './post.js';
 import { Racer, resolveCollisions } from './racer.js';
 import { setLook, wetTime } from './looks.js';
-import { Settings } from './settings.js';
+import { GRAPHICS, Settings } from './settings.js';
 import { Sky } from './sky.js';
 import { Spray } from './spray.js';
 import { LANGUAGES, setLanguage, t } from './i18n.js';
@@ -59,6 +59,8 @@ class Game {
   constructor(refresh) {
     // 60 fps is the goal, or the screen's own rate when that is lower.
     this.refresh = refresh; this.evened = 0;
+    /** Sharpness that suited each mix of graphics settings tried so far. */
+    this.fits = {};
     this.view = new THREE.Frustum(); this.viewMatrix = new THREE.Matrix4(); this.around = new THREE.Sphere(new V(), 12);
     const canvas = document.getElementById('view');
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -112,7 +114,7 @@ class Game {
       // Before drawing: changing the resolution wipes the canvas, which would show as a blink.
       this.#holdFrameRate(ms);
       this.frame(Math.min(real, this.net ? 0.1 : 0.05));
-      if (ms > 0) this.hud.fps(ms, this.renderer);
+      if (ms > 0) { this.hud.fps(ms, this.renderer); if (this.inSettings) this.hud.drawing(ms, this.settings.graphics.lines ? 0 : this.dynamic, !!this.fitting); }
     });
   }
 
@@ -190,9 +192,13 @@ class Game {
     this.sound.setLevels(v.volume / 100, v.music / 100);
     if (v.language !== this.language) { this.language = v.language; setLanguage(v.language); this.hud.refresh(); document.getElementById('language').textContent = LANGUAGES[v.language === 'en' ? 'es' : 'en']; }
     document.body.classList.toggle('show-fps', v.fps);
+    if (this.settings.remeasure) { this.settings.remeasure = false; this.fits = {}; this.sizeKey = null; }
     // Resizing reallocates every buffer, so leave it alone while a slider is dragged.
-    const size = [v.preset === 'auto', v.resolution, v.antialiasing, v.reflections, v.lines].join();
-    if (size !== this.sizeKey) { this.sizeKey = size; this.dynamic = 1; this.resize(); }
+    const size = [v.preset === 'auto', v.look, v.bloom, v.steady, v.limit, ...Object.keys(GRAPHICS).map((k) => v[k])].join();
+    if (size !== this.sizeKey) {
+      this.sizeKey = size; this.dynamic = this.fits[size] ?? 1; this.resize();
+      this.fitting = size in this.fits ? null : { time: 0, frames: [], tries: 0, stalls: 0 };
+    }
     this.settle = this.slowWindows = 0; this.samples = []; this.trim = null; this.rest = 0; this.patience = 6;
   }
 
@@ -200,6 +206,33 @@ class Game {
     if (open) this.settingsFrom = document.body.dataset.screen;
     this.inSettings = open;
     this.hud.screen(open ? 'settings' : this.settingsFrom);
+  }
+
+  /**
+   * Right after a change of graphics: finds a sharpness that fits in a second or two, also behind the settings.
+   * Uses the typical frame, because preparing the new graphics makes a few very long ones. True while busy.
+   */
+  #fit(ms) {
+    const f = this.fitting, v = this.settings.graphics, auto = v.preset === 'auto', { budget } = this;
+    if (!f) return false;
+    // A few stalls are the new graphics being prepared; more than that is how slow it really is.
+    if (document.hidden || ms <= 0 || (ms > 250 && ++f.stalls < 6)) return true;
+    f.time += ms;
+    if (f.time < 200) return true;
+    f.frames.push(ms);
+    if (f.time < 550 || f.frames.length < 8) return true;
+    const typical = f.frames.sort((a, b) => a - b)[f.frames.length >> 1];
+    f.first ??= typical;
+    if (typical > budget && f.tries < 4 && this.dynamic > 0.5 && (v.steady || auto) && !v.lines) {
+      const next = Math.max(this.dynamic * clamp(Math.sqrt((budget * 0.9) / typical), 0.8, 0.95), 0.5);
+      // A lower level starts a new measurement of its own.
+      if (auto && (next < 0.8 || !v.steady) && this.settings.stepDown()) return true;
+      if (v.steady) { this.dynamic = next; f.tries++; f.time = 0; f.frames = []; this.resize(); return true; }
+    }
+    // No sharpness helped, so something else is the limit: keep the picture sharp.
+    if (f.tries && typical > f.first * 0.95) { this.dynamic = 1; this.resize(); }
+    this.fits[this.sizeKey] = this.dynamic; this.fitting = null; this.settle = 0; this.samples.length = 0;
+    return false;
   }
 
   /**
@@ -213,7 +246,7 @@ class Game {
    */
   #holdFrameRate(ms) {
     const v = this.settings.graphics, auto = v.preset === 'auto';
-    if (document.hidden || this.paused || ms <= 0 || ms > 250 || (!v.steady && !auto) || v.lines) return;
+    if (this.#fit(ms) || document.hidden || this.paused || ms <= 0 || ms > 250 || (!v.steady && !auto) || v.lines) return;
     this.settle += ms;
     if (this.settle < 600) return;
     this.samples.push(ms);
@@ -227,17 +260,18 @@ class Game {
     if (this.slowWindows < (far ? 1 : 2)) return;
     this.slowWindows = this.settle = 0;
     // No gain can mean that the processor is the limit, or just that a splash came at that moment, so look twice.
-    if (uneven) { this.evened++; this.trim = null; this.dynamic = Math.max(this.dynamic * 0.85, 0.5); this.resize(); return; }
+    if (uneven) { this.evened++; this.trim = null; this.dynamic = this.fits[this.sizeKey] = Math.max(this.dynamic * 0.85, 0.5); this.resize(); return; }
     const noGain = trim && average > trim.average * 0.95;
     if (noGain && !trim.again) { trim.again = true; return; }
     const useless = noGain;
     if (useless) { this.dynamic = trim.from; this.rest = this.patience; this.patience = Math.min(this.patience * 2, 60); }
     this.trim = null;
-    if (auto && (far || useless || !v.steady || this.dynamic < 0.8) && this.settings.stepDown()) this.dynamic = 1;
-    else if (v.steady && !useless && !this.rest && this.dynamic > 0.5) {
+    if (auto && (far || useless || !v.steady || this.dynamic < 0.8) && this.settings.stepDown()) return;
+    if (v.steady && !useless && !this.rest && this.dynamic > 0.5) {
       this.trim = { average, from: this.dynamic };
       this.dynamic = Math.max(this.dynamic * clamp(Math.sqrt((budget * 0.9) / average), 0.75, 0.92), 0.5);
     }
+    this.fits[this.sizeKey] = this.dynamic;
     if (this.dynamic !== this.drawn) this.resize();
   }
 

@@ -183,6 +183,16 @@ export class Hud {
     this.frames = null;
   }
 
+  /** In the settings: whether the last change has settled, and what it gives. */
+  drawing(ms, sharpness, busy) {
+    const f = (this.drawn ||= { n: 0, sum: 0 });
+    f.n++; f.sum += ms;
+    if (busy !== this.busy) this.drawn = { n: 0, sum: 0 }; else if (f.sum < 500) return;
+    const fps = Math.round((f.n * 1000) / f.sum);
+    if (busy) $('drawing').textContent = t('Adjusting…'); else if (busy === this.busy) { $('drawing').textContent = `${fps} fps${sharpness ? ` · ${t('Sharpness {0}%', Math.round(sharpness * 100))}` : ''}`; this.drawn = null; }
+    this.busy = busy;
+  }
+
   /** The finish: 0 crossing the line, 1 the place slams in, 2 the buttons appear. */
   finale(step) { $('finale').dataset.step = step; }
 

@@ -8,7 +8,7 @@ const TIERS = [['off', 'Off'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'H
 const DETAIL = [['lowest', 'Lowest'], ...TIERS.slice(1)];
 
 /** Graphics choices, weakest first. "medium" tiers are the look the game was designed around. */
-const GRAPHICS = {
+export const GRAPHICS = {
   resolution: { label: 'Resolution', values: [[50, '50%'], [65, '65%'], [75, '75%'], [85, '85%'], [100, '100% (native)'], [125, '125%'], [150, '150%'], [200, '200%']] },
   antialiasing: { label: 'Antialiasing', values: [[0, 'Off'], [2, '2x'], [4, '4x'], [8, '8x']] },
   reflections: { label: 'Water reflections', values: TIERS },
@@ -81,7 +81,7 @@ export class Settings {
 
   #commit() { saveJson(KEY, { ...this.values, version: VERSION }); this.#show(); this.onChange(this.values); }
 
-  setPreset(name) { this.values.preset = name; this.autoFound = undefined; saveJson(AUTO_KEY, {}); this.#fill(); this.#commit(); }
+  setPreset(name) { this.remeasure = true; this.values.preset = name; this.autoFound = undefined; saveJson(AUTO_KEY, {}); this.#fill(); this.#commit(); }
 
   set(key, value) {
     this.values[key] = value;

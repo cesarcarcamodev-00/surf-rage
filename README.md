@@ -136,6 +136,7 @@ Open Settings from the menu or the pause screen. Choices are saved in the browse
 - **Language**: English or Spanish, here or with the button on the menu.
 - **Look**: Film sunset (low golden sun, the default), Film day (natural afternoon with haze), Bright or N64 (about 240 lines of big pixels, 15 bit colour, thick haze and plain water; it ignores the quality settings). In the film looks riders and bikes get wet from spray, landings and falls, and dry slowly.
 - **Auto** starts from what the graphics card looks capable of and steps down if frames are slow. It never steps up past High. It remembers where it ended; press Auto again to start over.
+- After a change of graphics the game takes a second or so to find a sharpness that holds the frame rate. The corner of the settings shows "Adjusting…" and then the frame rate and sharpness it ended with.
 - **Lowest** is for phones that struggle: simpler models, fewer plants, a still sky and no shadows or reflections.
 - **Low, Medium, High** suit integrated graphics up to mid-range cards.
 - **Ultra, Extreme** are for dedicated cards: up to 8x antialiasing, 8K shadows with tree shadows, finer bike and rider models, full-size water mirror, four times the spray and three times the plants.
