@@ -8,7 +8,10 @@ import { WAVES_GLSL, waveUniforms } from './waves.js';
 
 const SIM_SIZE = 128, SIM_RES = { lowest: 256, low: 256, medium: 512, high: 512, ultra: 512 }, RACERS = 8, SPLASHES = 6;
 /** Mirror image size relative to the screen, and mesh density relative to the original grid. */
-const MIRROR = { off: 0, low: 0.25, medium: 0.42, high: 0.7, ultra: 1 }, GRID = { lowest: 0.5, low: 0.7, medium: 1, high: 1.6, ultra: 2.4 };
+const MIRROR = { off: 0, low: 0.36, medium: 0.42, high: 0.7, ultra: 1 }, GRID = { lowest: 0.5, low: 0.7, medium: 1, high: 1.6, ultra: 2.4 };
+
+/** Water farther than NEAR metres is split into slices around the rider, and only those in view are drawn. */
+const SLICES = 24, NEAR = 30;
 
 /** Interactive wave equation that follows the camera: wakes, splash rings, foam and hull shadows. */
 class RippleSim {
@@ -93,12 +96,13 @@ const VERT = /* glsl */`
 ${WAVES_GLSL}
 ${TERRAIN_GLSL}
 uniform vec2 uOrigin,uSimCenter; uniform sampler2D tSim; uniform mat4 uReflectMatrix;
-varying vec2 vGrid; varying vec3 vWorld; varying float vCrest; varying vec4 vRefl;
+varying vec2 vGrid; varying vec3 vWorld; varying float vCrest,vPatches; varying vec4 vRefl; uniform sampler2D tDetail;
 void main(){
   vec2 g=position.xz+uOrigin; float att=waveAtt(-terrainHeight(g));
   vec3 d=waveDisplace(g,att); vec3 p=vec3(g.x,0.,g.y)+d;
   vec2 su=(p.xz-uSimCenter)/${SIM_SIZE}.+.5;
   p.y+=texture2D(tSim,su).r*step(max(abs(su.x-.5),abs(su.y-.5)),.5);
+  vPatches=texture2D(tDetail,g*.0035).b;
   vGrid=g; vWorld=p; vCrest=d.y; vRefl=uReflectMatrix*vec4(p.x,d.y*.35,p.z,1.);
   gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
 }`;
@@ -108,7 +112,7 @@ ${WAVES_GLSL}
 ${TERRAIN_GLSL}
 uniform vec2 uSimCenter; uniform float uTexel; uniform sampler2D tSim,tDetail,tFoam,tReflect; uniform samplerCube tSky;
 uniform vec3 uSun,uHorizon,uDeep,uMid,uShallow,uThrough,uFoamCol,uAerated,uSparkle,uGlow,uGlowAmount; uniform float uFog;
-varying vec2 vGrid; varying vec3 vWorld; varying float vCrest; varying vec4 vRefl;
+varying vec2 vGrid; varying vec3 vWorld; varying float vCrest,vPatches; varying vec4 vRefl;
 vec2 det(vec2 uv){ return texture2D(tDetail,uv).rg*2.-1.; }
 void main(){
   vec3 toCam=cameraPosition-vWorld; float dist=length(toCam); vec3 V=toCam/dist;
@@ -117,12 +121,19 @@ void main(){
   vec3 N=waveNormal(vGrid,att);
   float nearF=smoothstep(130.,8.,dist), midF=smoothstep(900.,60.,dist);
   vec2 d=det(vGrid*.021+uTime*vec2(.011,.008))*.16*midF+det(vGrid.yx*.067-uTime*vec2(.017,.021))*.15*midF
-        +det(vGrid*.21+uTime*vec2(.05,-.04))*.13*nearF+det(vGrid*vec2(.6,.52)-uTime*vec2(.09,.05))*.07*nearF*nearF;
+        ;
+  if(nearF>0.) d+=det(vGrid*.21+uTime*vec2(.05,-.04))*.13*nearF+det(vGrid*vec2(.6,.52)-uTime*vec2(.09,.05))*.07*nearF*nearF;
   vec2 su=(vWorld.xz-uSimCenter)/${SIM_SIZE}.+.5; vec4 sim=vec4(0.);
   if(max(abs(su.x-.5),abs(su.y-.5))<.497){
     float e=uTexel; sim=texture2D(tSim,su);
+    // Still water has no slope to work out.
+    if(abs(sim.r)+abs(sim.g)+sim.b>.0008){
+    #ifdef LIGHT
+    vec2 g=2.*vec2(texture2D(tSim,su+vec2(e,0)).r-sim.r,texture2D(tSim,su+vec2(0,e)).r-sim.r);
+    #else
     vec2 g=vec2(texture2D(tSim,su+vec2(e,0)).r-texture2D(tSim,su-vec2(e,0)).r,texture2D(tSim,su+vec2(0,e)).r-texture2D(tSim,su-vec2(0,e)).r);
-    d-=clamp(g/(uTexel*2.*${SIM_SIZE}.),-1.1,1.1);
+    #endif
+    d-=clamp(g/(uTexel*2.*${SIM_SIZE}.),-1.1,1.1); }
   }
   N=normalize(N+vec3(d.x,0.,d.y));
   float NV=max(dot(N,V),.02);
@@ -136,7 +147,7 @@ void main(){
   refl=mix(refl,mirror.rgb/max(mirror.a,.001),clamp(mirror.a,0.,1.)*.92);
 
   // Water body: absorbs red first, so depth runs from aqua to cobalt.
-  float patches=texture2D(tDetail,vGrid*.0035).b;
+  float patches=vPatches;
   vec3 body=mix(uDeep,uMid,exp(-max(depth-3.5,0.)*.17)*(.62+.6*patches));
   body=mix(body,uShallow,exp(-depth*.38));
   float up=clamp(dot(N,uSun),0.,1.); body*=.62+.62*up;
@@ -149,12 +160,15 @@ void main(){
   float spec=pow(nh,mix(260.,900.,nearF))*mix(5.,16.,nearF)+pow(nh,60.)*.35;
   vec3 col=mix(body,refl,F)+uSparkle*min(spec,14.)*(.25+F)*(1.-sim.a);
 
-  float ft=texture2D(tFoam,vGrid*.19+d*.05).r*.6+texture2D(tFoam,vGrid*.47-uTime*.012).r*.4;
   float crest=smoothstep(.62,1.15,vCrest+patches*.35)*.62*nearF;
   float shoreWave=sin(depth*3.4-uTime*1.5+patches*7.)*.5+.5;
   float shore=smoothstep(1.7,.0,depth)*(.45+.55*shoreWave)+smoothstep(.28,.02,depth);
   float amount=clamp(max(max(sim.b,crest),shore*step(.001,ground+8.)),0.,1.25);
-  float foam=smoothstep(1.02-amount*.8,1.3-amount*.62,ft+.1)*smoothstep(0.,.14,amount);
+  float foam=0.;
+  if(amount>0.){
+    float ft=texture2D(tFoam,vGrid*.19+d*.05).r*.6+texture2D(tFoam,vGrid*.47-uTime*.012).r*.4;
+    foam=smoothstep(1.02-amount*.8,1.3-amount*.62,ft+.1)*smoothstep(0.,.14,amount);
+  }
   vec3 foamCol=uFoamCol*(.55+.62*up)*(1.-sim.a*.55);
   // Aerated water around foam glows turquoise.
   col=mix(col,uAerated*(.5+.6*up),clamp(sim.b,0.,1.)*.42*(1.-F));
@@ -207,8 +221,11 @@ export class Water {
     this.mesh = new THREE.Mesh(this.grids.medium = this.#grid(1), new THREE.ShaderMaterial({
       uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, transparent: true, side: THREE.DoubleSide,
     }));
-    this.full = this.mesh.material;
-    this.plain = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: PLAIN_VERT, fragmentShader: PLAIN_FRAG, transparent: true, side: THREE.DoubleSide });
+    // Lists of one: only then does three draw the parts that #cull picks.
+    this.full = this.mesh.material = [this.mesh.material];
+    // The same water with fewer looks at its pictures, for weak graphics.
+    this.light = [new THREE.ShaderMaterial({ defines: { LIGHT: 1 }, uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, transparent: true, side: THREE.DoubleSide })];
+    this.plain = [new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: PLAIN_VERT, fragmentShader: PLAIN_FRAG, transparent: true, side: THREE.DoubleSide })];
     this.mesh.frustumCulled = false;
     this.mesh.renderOrder = 1;
     this.mesh.layers.set(1);
@@ -218,29 +235,53 @@ export class Water {
 
   /** Rings that get wider with distance: fine detail at the bikes, reaching to the horizon. */
   #grid(detail) {
-    const rings = Math.round(250 * detail), segs = Math.round(288 * detail), pos = [0, 0, 0], index = [];
-    let r = 0.35;
+    const rings = Math.round(250 * detail), segs = Math.round(288 * detail), pos = [0, 0, 0], index = [], starts = [];
+    let r = 0.35, near = 0;
     for (let i = 0; i < rings; i++) {
       for (let j = 0; j < segs; j++) { const a = (j / segs) * Math.PI * 2; pos.push(Math.cos(a) * r, 0, Math.sin(a) * r); }
+      if (r < NEAR) near = i;
       r += Math.max(0.35, r * 0.0385) / detail;
     }
     for (let j = 0; j < segs; j++) index.push(0, 1 + ((j + 1) % segs), 1 + j);
-    for (let i = 0; i < rings - 1; i++) for (let j = 0; j < segs; j++) {
-      const a = 1 + i * segs + j, b = 1 + i * segs + ((j + 1) % segs);
-      index.push(a, b, a + segs, b, b + segs, a + segs);
-    }
+    const cells = (from, to, first, last) => {
+      for (let i = from; i < to; i++) for (let j = first; j < last; j++) {
+        const a = 1 + i * segs + j, b = 1 + i * segs + ((j + 1) % segs);
+        index.push(a, b, a + segs, b, b + segs, a + segs);
+      }
+    };
+    cells(0, near, 0, segs);
+    // Twice round, so the slices in view always follow each other in the list.
+    for (let k = 0; k < SLICES * 2; k++) { const s = k % SLICES; starts.push(index.length); cells(near, rings - 1, Math.round((s * segs) / SLICES), Math.round(((s + 1) * segs) / SLICES)); }
+    starts.push(index.length);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setIndex(index);
+    g.addGroup(0, starts[0], 0); g.addGroup(starts[0], starts[SLICES] - starts[0], 0);
+    g.userData.starts = starts;
     return g;
+  }
+
+  /** Picks the far slices that the camera can see. */
+  #cull(camera, focus) {
+    const { starts } = this.mesh.geometry.userData, far = this.mesh.geometry.groups[1], dir = camera.getWorldDirection(new THREE.Vector3());
+    const off = Math.hypot(camera.position.x - focus.x, camera.position.z - focus.z);
+    let first = 0, count = SLICES;
+    if (off < NEAR * 0.7 && Math.abs(dir.y) < 0.5) {
+      // Half the view, plus room for a leaning camera and for it not standing in the middle.
+      const half = Math.atan(Math.tan((camera.fov * Math.PI) / 360) * camera.aspect) + Math.asin(off / NEAR) + 0.2, slice = (Math.PI * 2) / SLICES;
+      const from = Math.floor((Math.atan2(dir.z, dir.x) - half) / slice), to = Math.ceil((Math.atan2(dir.z, dir.x) + half) / slice);
+      if (to - from < SLICES) { first = (from + SLICES * 2) % SLICES; count = to - from; }
+    }
+    far.start = starts[first]; far.count = starts[first + count] - starts[first];
   }
 
   /** Depth decides colour, foam and wave height, so the water has to know the ground of the current track. */
   setTerrain(terrain) { this.uniforms.uTerrain.value = terrain.texture; }
 
-  setPlain(plain) { this.mesh.material = plain ? this.plain : this.full; }
-
-  setQuality(reflections, detail) {
+  setQuality(reflections, detail, plain) {
+    const light = MIRROR[reflections] <= MIRROR.low, sharp = light ? 2 : 8;
+    this.mesh.material = plain ? this.plain : light ? this.light : this.full;
+    for (const { value: t } of [this.uniforms.tDetail, this.uniforms.tFoam]) if (t.anisotropy !== sharp) { t.anisotropy = sharp; t.needsUpdate = true; }
     this.mirrorScale = MIRROR[reflections];
     if (reflections === 'ultra') this.mirror.layers.enable(2); else this.mirror.layers.disable(2);
     if (this.detail !== detail) {
@@ -266,6 +307,7 @@ export class Water {
     while (this.simClock >= 1 / 60 - 1e-5) { this.sim.step(renderer, focus, racers); this.simClock -= 1 / 60; }
     this.uniforms.tSim.value = this.sim.a.texture;
     this.uniforms.uOrigin.value.set(focus.x, focus.z);
+    this.#cull(camera, focus);
     // The low setting refreshes the mirror every other frame.
     this.tick = (this.tick || 0) + 1;
     if (this.mirrorScale > MIRROR.low || (this.mirrorScale > 0 && this.tick % 2)) this.#renderReflection(renderer, camera, racers);
