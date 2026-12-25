@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 /** Boost paid for each move, before the combo multiplier. */
 const MOVES = {
   kick: [5, 'Kick'], perfect: [8, 'Perfect kick'], counter: [10, 'Counter'], ko: [32, 'Knock-off'], payback: [22, 'Payback'], dodge: [15, 'Dodge'], pass: [9, 'Close pass'], buoy: [7, 'Buoy shave'],
-  cell: [16, 'Boost cell'], skyCell: [26, 'Sky cell'], air: [0, 'Big air'], draft: [5, 'Slipstream'], drift: [7, 'Drift'], perfectDrift: [14, 'Perfect drift'],
+  cell: [16, 'Boost cell'], skyCell: [26, 'Sky cell'], air: [0, 'Big air'], flip: [20, 'Sideflip'], draft: [5, 'Slipstream'], drift: [7, 'Drift'], perfectDrift: [14, 'Perfect drift'],
 };
 const COMBO_TIME = 5, CELL_RESPAWN = 12;
 // Metres past a ramp's middle and above the water. The first suits normal jumps, the second fast ones, which fly over the first.
@@ -40,7 +40,8 @@ export class BoostMeter {
       if (e.target === p) this.grudge = e.racer;
     } else if (e.type === 'counter') {
       if (e.racer === p) this.earn('counter'); else if (e.target === p) this.grudge = e.racer;
-    } else if (e.type === 'drift') this.earn(e.full ? 'perfectDrift' : 'drift');
+    } else if (e.type === 'flip') { if (e.racer === p) this.earn('flip', MOVES.flip[0] * e.turns); }
+    else if (e.type === 'drift') this.earn(e.full ? 'perfectDrift' : 'drift');
     else if (e.type === 'ko' && e.racer === p) {
       this.earn('ko');
       if (this.grudge === e.target) { this.earn('payback'); this.grudge = null; }

@@ -55,6 +55,7 @@ After a fall outside the cones, or one that leaves the bike facing the wrong way
 | Drift / perfect drift | 7 / 14 |
 | Skim past a buoy | 7 |
 | Big air | 13 per second in the air |
+| Sideflip off a ramp, landed upright | 20 a turn |
 | Boost cell / sky cell past a ramp (one for normal jumps, one farther and higher for fast ones) | 16 / 26 |
 
 Different moves within five seconds build a combo worth up to double. The values are in `src/boost.js`.

@@ -62,6 +62,8 @@ export class Driver {
       // Pull alongside to fight, otherwise leave room.
       this.want = clamp(lane + side * (this.hunting ? 1.9 : 3.6), -13, 13);
     }
+    // A ramp is solid from the side: take it squarely or leave room.
+    if (ramp && Math.abs(this.want - ramp.lane) > 2.2 && Math.abs(this.want - ramp.lane) < ramp.W / 2 + 2) this.want = ramp.lane + (Math.sign(this.want - ramp.lane) || 1) * (Math.abs(this.want - ramp.lane) < 3.2 ? 2 : ramp.W / 2 + 2);
     const { length } = world.course, leaves = world.world.lilies.find((l) => (l.s - r.dist % length + length) % length < 75);
     if (leaves && Math.abs(this.want - leaves.lane) < leaves.radius + 2) this.want = leaves.lane - Math.sign(leaves.lane) * (leaves.radius + 2);
     if (world.racing && r.kickCooldown <= 0 && !r.attack && world.raceTime > 5) {

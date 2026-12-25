@@ -21,8 +21,14 @@ const BUOYANCY = (MASS * GRAVITY) / HULL_POINTS.length / 0.24;
 const KICK_HIT = 0.225, KICK_REACH = 0.4, KICK_END = 0.66;
 /** Seconds into a kick from which the other leg may follow. */
 const KICK_SWAP = 0.5;
+/** Balance point of bike and rider together, above the bike's origin. In the air everything turns about it. */
+const BALANCE_Y = 0.4;
+/** How deep a hull point may sink into a ramp's deck before it counts as having hit the side. */
+const DECK = 0.5;
+/** Sideflips: least slant across the ramp (sine), seconds after leaving it to begin, shortest flight, and turning speed in rad/s. */
+const FLIP = { slant: 0.16, begin: 0.45, flight: 0.95, spin: 4.6, most: 7.5 };
 
-const _r = new V(), _p = new V(), _v = new V(), _f = new V(), _t = new V(), _n = new V(), _q = new THREE.Quaternion(), _w = {}, _m = new THREE.Matrix4(), _aim = new V();
+const _c = new V(), _r = new V(), _p = new V(), _v = new V(), _f = new V(), _t = new V(), _n = new V(), _q = new THREE.Quaternion(), _w = {}, _m = new THREE.Matrix4(), _aim = new V();
 
 /**
  * Leaving the track. Past the cones by `margin` metres is off course; back between them is on it again.
@@ -72,7 +78,7 @@ export class Racer {
 
   reset(s, lane) {
     this.place(s, lane);
-    Object.assign(this, { dist: s, lap: 1, balance: 100, boost: this.isPlayer ? 25 : 45, state: 'ride', timer: 0, kick: null, kickCooldown: 0, airTime: 0, wet: 1, finished: 0, offTime: 0, stuck: 0, protect: 0, kos: 0, upside: 0, slam: 0, sore: 0, boosting: false, lateral: 0, power: 1, invuln: 0, stun: 0, attack: null, drift: { held: 0, side: 0 }, burst: 0, out: null, away: 0, shoved: 0 });
+    Object.assign(this, { dist: s, lap: 1, balance: 100, boost: this.isPlayer ? 25 : 45, state: 'ride', timer: 0, kick: null, kickCooldown: 0, airTime: 0, offRamp: 9, launch: 0, flip: { dir: 0, turned: 0, goal: 0, done: 0 }, wet: 1, finished: 0, offTime: 0, stuck: 0, protect: 0, kos: 0, upside: 0, slam: 0, sore: 0, boosting: false, lateral: 0, power: 1, invuln: 0, stun: 0, attack: null, drift: { held: 0, side: 0 }, burst: 0, out: null, away: 0, shoved: 0 });
     this.rider.recover();
     this.input.throttle = this.input.brake = this.input.steer = 0;
   }
@@ -99,6 +105,8 @@ export class Racer {
     const speed = this.speed, plane = clamp(Math.abs(speed) / 26, 0, 1.2);
     const wAng = this.omega.clone().applyQuaternion(this.quat);
     let nozzleWet = false;
+    // Above the deck a ramp only pushes up. From beside or below its walls stop the bike, see hitRamp.
+    const deck = world.rampAt(this.pos.x, this.pos.z), above = deck && this.pos.y > deck.y - 0.1;
     for (let i = 0; i < HULL_POINTS.length; i++) {
       _r.copy(HULL_POINTS[i]).applyQuaternion(this.quat);
       _p.copy(this.pos).add(_r);
@@ -126,11 +134,11 @@ export class Racer {
       const ramp = world.rampAt(_p.x, _p.z);
       if (ramp) {
         const pen = ramp.y - _p.y;
-        if (pen > 0 && pen < 1.1) {
+        if (pen > 0 && (above || pen < DECK)) {
           _n.set(-ramp.slope * ramp.tx, 1, -ramp.slope * ramp.tz).normalize();
-          const push = Math.max(15000 * pen - 1000 * _v.dot(_n), 0);
+          const push = Math.max(15000 * Math.min(pen, 0.8) - 1000 * _v.dot(_n), 0);
           fx += _n.x * push * 0.85; fy += _n.y * push; fz += _n.z * push * 0.85;
-          onRamp = true;
+          onRamp = true; this.launch = this.X.x * ramp.tx + this.X.z * ramp.tz;
         }
       }
       force.x += fx; force.y += fy; force.z += fz;
@@ -139,9 +147,11 @@ export class Racer {
     const wet = clamp((submerged / HULL_POINTS.length) * 2.2, 0, 1);
     this.wet = wet;
     this.grounded = Math.max((this.grounded || 0) - dt, 0);
-    if (submerged === 0 && !onRamp) this.airTime += dt;
+    const flying = submerged === 0 && !onRamp;
+    if (onRamp) this.offRamp = 0; else this.offRamp += dt;
+    if (flying) this.airTime += dt;
     else {
-      if (this.airTime > 0.22 && submerged) { this.slam = Math.max(this.slam, clamp(-worst / 8, 0.15, 1.6)); this.landedAir = this.airTime; }
+      if (this.airTime > 0.22 && submerged) { this.slam = Math.max(this.slam, clamp(-worst / 8, 0.15, 1.6)); this.landedAir = this.airTime; this.#landFlip(); }
       if (submerged) this.airTime = 0;
     }
 
@@ -176,24 +186,69 @@ export class Racer {
     const steer = manned ? clamp(input.steer * (1 - this.stun * 0.45) + wobble * 0.5, -1, 1) : 0;
     const authority = smoothstep(0.5, 9, Math.abs(speed)) * (0.35 + 0.65 * Math.max(throttle, 0.45)) * (speed < -0.5 ? -1 : 1);
     const wantYaw = (sliding ? 0.38 : 1) * steer * lerp(1.7, 1.12, smoothstep(8, 32, speed)) * authority + steer * 0.35 * throttle;
-    torque.y += (wantYaw - this.omega.y) * INERTIA.y * (5.5 * wet + 0.35);
-    // Rider leans into the turn; the hull banks with them.
-    const wantRoll = -steer * 0.5 * smoothstep(3, 20, speed);
-    const upLocal = _n.set(0, 1, 0).applyQuaternion(_q), roll = Math.atan2(upLocal.x, upLocal.y);
-    // upLocal.x > 0 means the left side is raised.
-    torque.z += (wantRoll - roll) * INERTIA.z * (24 * wet + 7) - this.omega.z * INERTIA.z * (5 * wet + 2.4);
-    const pitch = Math.atan2(upLocal.z, upLocal.y); // > 0: nose up
-    const wantPitch = wet > 0 ? 0.03 : clamp(this.vel.y * 0.035, -0.28, 0.3) + (manned ? (input.brake - 0.0) * 0.35 : 0);
-    torque.x += (pitch - wantPitch) * INERTIA.x * (3 * wet + 6 * (1 - wet)) - this.omega.x * INERTIA.x * (2.6 * wet + 2.4);
+    if (flying) this.#airTorque(dt, torque, steer, manned);
+    else {
+      torque.y += (wantYaw - this.omega.y) * INERTIA.y * (5.5 * wet + 0.35);
+      // Rider leans into the turn; the hull banks with them.
+      const wantRoll = -steer * 0.5 * smoothstep(3, 20, speed);
+      const upLocal = _n.set(0, 1, 0).applyQuaternion(_q), roll = Math.atan2(upLocal.x, upLocal.y);
+      // upLocal.x > 0 means the left side is raised.
+      torque.z += (wantRoll - roll) * INERTIA.z * (24 * wet + 7) - this.omega.z * INERTIA.z * (5 * wet + 2.4);
+      const pitch = Math.atan2(upLocal.z, upLocal.y); // > 0: nose up
+      const wantPitch = wet > 0 ? 0.03 : clamp(this.vel.y * 0.035, -0.28, 0.3) + (manned ? (input.brake - 0.0) * 0.35 : 0);
+      torque.x += (pitch - wantPitch) * INERTIA.x * (3 * wet + 6 * (1 - wet)) - this.omega.x * INERTIA.x * (2.6 * wet + 2.4);
+    }
 
     this.vel.addScaledVector(force, dt / MASS);
     this.omega.x += (torque.x / INERTIA.x) * dt; this.omega.y += (torque.y / INERTIA.y) * dt; this.omega.z += (torque.z / INERTIA.z) * dt;
     const om = this.omega.length();
     if (om > 9) this.omega.multiplyScalar(9 / om);
     this.pos.addScaledVector(this.vel, dt);
-    if (om > 1e-6) { _q.setFromAxisAngle(_n.copy(this.omega).divideScalar(this.omega.length()), this.omega.length() * dt); this.quat.multiply(_q).normalize(); }
+    if (om > 1e-6) {
+      if (flying) _c.set(0, BALANCE_Y, 0).applyQuaternion(this.quat);
+      _q.setFromAxisAngle(_n.copy(this.omega).divideScalar(this.omega.length()), this.omega.length() * dt); this.quat.multiply(_q).normalize();
+      if (flying) this.pos.add(_c).sub(_n.set(0, BALANCE_Y, 0).applyQuaternion(this.quat));
+    }
 
     this.upside = this.Y.y < 0.1 && wet > 0 ? this.upside + dt : 0;
+  }
+
+  /** Turning in the air: the spin from the ramp carries on, the rider only helps the bike level, or throws it into a sideflip. */
+  #airTorque(dt, torque, steer, manned) {
+    const up = _n.set(0, 1, 0).applyQuaternion(_q), o = this.omega, f = this.flip;
+    if (!manned) { f.dir = 0; torque.addScaledVector(_c.set(o.x * INERTIA.x, o.y * INERTIA.y, o.z * INERTIA.z), -0.3); return; }
+    const flight = (this.vel.y + Math.sqrt(Math.max(this.vel.y * this.vel.y + 2 * GRAVITY * (this.pos.y - 0.2), 0))) / GRAVITY;
+    const roll = Math.atan2(up.x, up.y), push = -steer;
+    if (!f.dir && this.isPlayer && this.offRamp < FLIP.begin && Math.abs(push) > 0.6 && push * this.launch > 0 && Math.abs(this.launch) > FLIP.slant && flight > FLIP.flight) {
+      f.dir = Math.sign(push); f.turned = f.dir * roll; f.goal = Math.PI * 2;
+    }
+    if (f.dir) {
+      f.turned += f.dir * o.z * dt;
+      // Holding on adds another turn when there is time for it. Letting go early rolls back.
+      if (f.goal - f.turned < 0.9 && push * f.dir > 0.6 && flight > (f.goal - f.turned + Math.PI * 2) / FLIP.spin + 0.2) f.goal += Math.PI * 2;
+      if (f.turned < 1.6 && push * f.dir < 0.3) f.dir = 0;
+      const left = f.goal - f.turned;
+      if (left < 0.12) { f.done += Math.round(f.goal / (Math.PI * 2)); f.dir = 0; }
+      const rate = clamp(left / Math.max(flight - 0.25, 0.1), FLIP.spin, FLIP.most);
+      if (f.dir) torque.z += (f.dir * Math.min(rate, left * 4 + 0.4) - o.z) * INERTIA.z * 11;
+    }
+    if (!f.dir) torque.z += ((-steer * 0.3 - roll) * 5 - o.z * 2.6) * INERTIA.z;
+    torque.y += ((f.dir ? 0 : steer * 0.3) - o.y) * INERTIA.y * 0.6;
+    // The nose follows the flight path. It is raised about the level axis across the bike, which holds in any roll.
+    const flat = Math.hypot(up.x, up.y);
+    if (flat < 0.2) return;
+    const want = clamp(this.vel.y * 0.035, -0.28, 0.3) + this.input.brake * 0.35, lift = (Math.asin(clamp(up.z, -1, 1)) - want) * 6;
+    torque.x += (up.y / flat) * lift * INERTIA.x - o.x * INERTIA.x * 2.4;
+    torque.y -= (up.x / flat) * lift * INERTIA.y + (f.dir ? o.y * INERTIA.y * 1.8 : 0);
+  }
+
+  /** Back on the water: a full turn that lands the right way up counts. */
+  #landFlip() {
+    const f = this.flip;
+    // Touching down within the last bit of the turn is close enough.
+    const turns = f.done + (f.dir ? Math.floor((f.turned + 0.7) / (Math.PI * 2)) : 0);
+    if (turns && this.riding && this.Y.y > 0.6) this.world.events.push({ type: 'flip', racer: this, turns });
+    f.dir = f.done = 0;
   }
 
   /** Starts a kick; side is +1 for left and -1 for right. */
@@ -557,6 +612,36 @@ function hitSolid(r, nx, nz, world) {
   world.events.push({ type: 'bump', racer: r, target: r, at: r.pos.clone(), power: -rel });
 }
 
+/** The upright sides and back of a ramp, down to the water. */
+function hitRamp(r, world) {
+  const near = world.world.ramps.find((q) => (q.x - r.pos.x) ** 2 + (q.z - r.pos.z) ** 2 < 90);
+  if (!near) return;
+  const deck = world.world.rampAt(r.pos.x, r.pos.z);
+  if (deck && r.pos.y > deck.y - 0.1) return;
+  let deep = 0, nx = 0, nz = 0;
+  for (const h of HULL_POINTS) {
+    _p.copy(h).applyQuaternion(r.quat).add(r.pos);
+    const top = world.world.rampAt(_p.x, _p.z);
+    if (!top || top.y - _p.y < DECK) continue;
+    const dx = _p.x - near.x, dz = _p.z - near.z, across = dx * near.tz - dz * near.tx, side = near.W / 2 - Math.abs(across), back = near.L / 2 - (dx * near.tx + dz * near.tz);
+    const out = Math.min(side, back);
+    if (out <= deep) continue;
+    const s = Math.sign(across) || 1;
+    deep = out; nx = side < back ? near.tz * s : near.tx; nz = side < back ? -near.tx * s : near.tz;
+  }
+  if (!deep) return;
+  r.pos.x += nx * deep; r.pos.z += nz * deep;
+  hitSolid(r, nx, nz, world);
+  // Bikes cannot reverse out, so the wall turns a slow one until it slides off: the way it faces, or on along the track.
+  r.grounded = 0.2;
+  if (r.vel.length() > 9 || r.Z.x * nx + r.Z.z * nz > 0.1) return;
+  let tx = nz, tz = -nx;
+  const facing = r.Z.x * tx + r.Z.z * tz, on = tx * near.tx + tz * near.tz;
+  if ((Math.abs(facing) > 0.3 ? facing : on || facing) < 0) { tx = -tx; tz = -tz; }
+  r.omega.y = Math.sign(r.Z.z * tx - r.Z.x * tz) * 1.9;
+  r.vel.x += tx * 0.12; r.vel.z += tz * 0.12;
+}
+
 /** The stone sides of a canal: turns a bike back before it climbs out. */
 function hitQuay(r, world) {
   const { terrain } = world, { x, z } = r.pos, over = terrain.heightAt(x, z) + 2.4;
@@ -596,6 +681,7 @@ export function resolveCollisions(racers, world) {
     world.events.push({ type: 'bump', racer: a, target: b, at: _hit.clone(), power: speed });
   }
   for (const r of racers) {
+    if (!r.puppet) hitRamp(r, world);
     if (world.terrain.track.city && !r.puppet) hitQuay(r, world);
     for (const buoy of world.world.buoys) {
       const dx = buoy.x + buoy.ox - r.pos.x, dz = buoy.z + buoy.oz - r.pos.z;
