@@ -27,7 +27,7 @@ Gamepads work too: triggers for throttle and brake, bumpers to kick, A to boost.
 
 Pick a woman or a man on the menu; rivals are a mix. There are nine sets of colours, one of them for Honduras: blue and white, with a flag sticker behind the seat.
 
-A kick only counts if the boot reaches the other rider. Tap quickly to kick about three times a second. Where it lands matters: head hits hurt most, arms and legs least. Hits stun the rider and can tear a hand off the bars. At zero balance they fall, often clinging on for a moment first. Fast crashes between bikes and into obstacles also cost balance.
+A kick only counts if the boot reaches the other rider. Tap quickly to kick two or three times a second. Where it lands matters: head hits hurt most, arms and legs least. Hits stun the rider and can tear a hand off the bars. At zero balance they fall, often clinging on for a moment first. Fast crashes between bikes and into obstacles also cost balance.
 
 ### Timing
 
