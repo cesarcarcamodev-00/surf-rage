@@ -36,7 +36,7 @@ export class Hud {
     const c = document.createElement('canvas'), n = (c.width = c.height = this.map.width), g = c.getContext('2d'), img = g.createImageData(n, n), s = 840 / n;
     for (let j = 0, o = 0; j < n; j++) for (let i = 0; i < n; i++, o += 4) {
       const h = terrain.heightAt((n / 2 - i) * s - 10, (n / 2 - j) * s + 30);
-      const col = terrain.track.city && h > 0 ? [158, 172, 186, 235] : h > 4 ? [92, 200, 84, 235] : h > 0 ? [255, 224, 150, 235] : [0, 60, 90, 0];
+      const col = terrain.track.city && h > 0 ? [158, 172, 186, 235] : terrain.track.swamp && h > -3.5 ? [84, 112, 58, 170] : h > 4 ? [92, 200, 84, 235] : h > 0 ? [255, 224, 150, 235] : [0, 60, 90, 0];
       img.data.set(col, o);
     }
     g.putImageData(img, 0, 0);

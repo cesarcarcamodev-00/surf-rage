@@ -7,6 +7,7 @@ import { buildRock } from './Helpers/RockHelpers.js';
 import { BUMP_GLSL, NOISE_GLSL, patchMaterial, ROCK_GLSL, TERRAIN_GLSL } from './Helpers/ShaderHelpers.js';
 import { createBannerTexture, createLeafTexture } from './Helpers/TextureHelpers.js';
 import { addCity, cityHeight, createCityGround } from './city.js';
+import { addSwamp, createSwampGround, swampHeight } from './swamp.js';
 import { CONES } from './tracks.js';
 import { WAVES_GLSL, waveUniforms } from './waves.js';
 
@@ -81,6 +82,7 @@ export class Terrain {
       d = Math.min(d, (p.x - x) ** 2 + (p.z - z) ** 2);
     }
     if (this.track.city) return cityHeight(x, z, Math.sqrt(d), this.track.bay);
+    if (this.track.swamp) return swampHeight(x, z, Math.sqrt(d));
     const wx = x + (fbm(x * 0.012, z * 0.012) - 0.5) * 75, wz = z + (fbm(x * 0.012 + 50, z * 0.012 + 9) - 0.5) * 75;
     let h = -10 + (valueNoise(x * 0.02, z * 0.02) - 0.5) * 3;
     for (const [ix, iz, r, peak] of this.track.islands) {
@@ -116,7 +118,7 @@ export class Terrain {
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     g.setIndex(index);
     g.computeVertexNormals();
-    const material = this.track.city ? createCityGround() : patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.95 }), {
+    const material = this.track.city ? createCityGround() : this.track.swamp ? createSwampGround() : patchMaterial(new THREE.MeshStandardMaterial({ roughness: 0.95 }), {
       uniforms: { uTime: waveUniforms.uTime },
       vertexHead: 'varying vec3 vTW; varying vec3 vTN;\n',
       vertex: { begin_vertex: 'vTW=(modelMatrix*vec4(position,1.)).xyz; vTN=normal;' },
@@ -189,14 +191,14 @@ export class World {
     this.plants = [];
     scene.add(terrain.createMesh());
     this.#leaves();
-    if (track.city) this.animate = addCity(this); else this.#vegetation();
+    if (track.city) this.animate = addCity(this); else if (track.swamp) addSwamp(this); else this.#vegetation();
     this.#buoys();
     this.#limits();
     this.#ramps();
     this.#arch();
     this.#boats();
     this.#balloons();
-    if (!track.city) this.#undergrowth();
+    if (!track.city && !track.swamp) this.#undergrowth();
   }
 
   /** Random terrain spots whose height and steepness fall in a range. */

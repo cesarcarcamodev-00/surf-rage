@@ -13,7 +13,7 @@ import { Lobby } from './net/lobby.js';
 import { Controls } from './input.js';
 import { createPost } from './post.js';
 import { Racer, resolveCollisions } from './racer.js';
-import { setLook, wetTime } from './looks.js';
+import { setLook, SWAMP_MOOD, wetTime } from './looks.js';
 import { GRAPHICS, Settings } from './settings.js';
 import { Sky } from './sky.js';
 import { Spray } from './spray.js';
@@ -130,7 +130,7 @@ class Game {
     }
     const stage = this.stages[i];
     for (const s of this.stages) if (s) s.scene.visible = s === stage;
-    this.track = i; this.ocean.terrain = stage.terrain;
+    this.track = i; this.ocean.terrain = stage.terrain; waveUniforms.uSwell.value = TRACKS[i].swell ?? 1;
     Object.assign(this, { course: stage.course, terrain: stage.terrain, world: stage.world, cells: stage.cells });
   }
 
@@ -139,7 +139,7 @@ class Game {
     if (this.track === i) return;
     const first = !this.stages[i];
     this.#setStage(i);
-    this.water.setTerrain(this.terrain); this.hud.setTrack(this.course, this.terrain); this.#dressStage();
+    this.water.setTerrain(this.terrain); this.hud.setTrack(this.course, this.terrain); this.#light(); this.#dressStage();
     if (first) { this.#grid(); this.simulate(0); this.#warmUp(); this.#dressStage(); }
   }
 
@@ -170,14 +170,19 @@ class Game {
     this.camera.updateProjectionMatrix();
   }
 
+  /** Colours and light of the chosen look on this track. */
+  #light() {
+    const name = this.settings.graphics.look, mood = TRACKS[this.track].swamp ? SWAMP_MOOD : null;
+    if (this.look === name && this.mood === mood) return;
+    this.look = name; this.mood = mood;
+    const look = setLook(name, mood);
+    this.sky.applyLook(look); this.post.applyLook(look); this.water.uniforms.uFog.value = look.fog;
+    document.body.classList.toggle('retro', !!look.uRetro);
+  }
+
   #applySettings() {
     const v = this.settings.graphics;
-    if (this.look !== v.look) {
-      this.look = v.look;
-      const look = setLook(v.look);
-      this.sky.applyLook(look); this.post.applyLook(look); this.water.uniforms.uFog.value = look.fog;
-      document.body.classList.toggle('retro', !!look.uRetro);
-    }
+    this.#light();
     this.water.setQuality(v.reflections, v.water, !!v.lines);
     this.sky.setShadows(v.shadows, this.renderer.capabilities.maxTextureSize);
     this.#dressStage();

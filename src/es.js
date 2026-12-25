@@ -12,7 +12,7 @@ export const SPANISH = {
   'Perfect kick': 'Patada perfecta', 'Knock-off': 'Derribo', Payback: 'Venganza', Dodge: 'Esquiva', 'Close pass': 'Pase rozando', 'Buoy shave': 'Roce de boya',
   'Boost cell': 'Celda de turbo', 'Sky cell': 'Celda aérea', 'Big air': 'Gran salto', Slipstream: 'Rebufo', 'Perfect drift': 'Derrape perfecto',
   // Tracks and loading
-  'Island Bay': 'Bahía de las Islas', 'Canal City': 'Ciudad de los Canales', 'Next stop: {0}…': 'Próxima parada: {0}…', 'Filling the ocean…': 'Llenando el océano…',
+  'Island Bay': 'Bahía de las Islas', 'Canal City': 'Ciudad de los Canales', 'Cypress Swamp': 'Pantano de los Cipreses', 'Next stop: {0}…': 'Próxima parada: {0}…', 'Filling the ocean…': 'Llenando el océano…',
   'Surf Rage needs WebGL 2. Turn on hardware acceleration in your browser settings, then reload.': 'Surf Rage necesita WebGL 2. Activa la aceleración por hardware en los ajustes del navegador y recarga la página.',
   // Menu
   'Eight water bikes, three laps, no rules. Kick your rivals into the sea and cross the line first.': 'Ocho motos de agua, tres vueltas, ninguna regla. Tira a tus rivales al mar a patadas y cruza la meta primero.',

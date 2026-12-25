@@ -20,13 +20,15 @@ export const waveUniforms = {
   uWaveA: { value: WAVES.map((w) => new Vector4(w.dx, w.dz, w.k, w.w)) },
   uWaveB: { value: WAVES.map((w) => new Vector2(w.amp, w.q)) },
   uTime: { value: 0 },
+  /** 1 is the open sea; calmer waters have less. */
+  uSwell: { value: 1 },
 };
 
 /** The GPU version of Ocean.sample: rendering and physics share one wave model. */
 export const WAVES_GLSL = /* glsl */`
 #define NW ${WAVES.length}
-uniform vec4 uWaveA[NW]; uniform vec2 uWaveB[NW]; uniform float uTime;
-float waveAtt(float depth){ return mix(.12,1.,smoothstep(.3,7.,depth)); }
+uniform vec4 uWaveA[NW]; uniform vec2 uWaveB[NW]; uniform float uTime,uSwell;
+float waveAtt(float depth){ return uSwell*mix(.12,1.,smoothstep(.3,7.,depth)); }
 vec3 waveDisplace(vec2 p,float att){ vec3 d=vec3(0.);
   for(int i=0;i<NW;i++){ float ph=uWaveA[i].z*dot(uWaveA[i].xy,p)-uWaveA[i].w*uTime; float a=uWaveB[i].x*att;
     d.xz+=uWaveA[i].xy*(uWaveB[i].y*a*cos(ph)); d.y+=a*sin(ph); } return d; }
@@ -40,7 +42,7 @@ export class Ocean {
 
   /** Water surface at a world position: height, vertical velocity and slope. */
   sample(x, z, t, out) {
-    const att = 0.12 + 0.88 * smoothstep(0.3, 7, -this.terrain.heightAt(x, z));
+    const att = waveUniforms.uSwell.value * (0.12 + 0.88 * smoothstep(0.3, 7, -this.terrain.heightAt(x, z)));
     let px = x, pz = z;
     // Undo the horizontal Gerstner displacement so we read the crest that is really here.
     for (let it = 0; it < 2; it++) {

@@ -120,3 +120,37 @@ export function buildBush(far) {
   core.setIndex([...Array(core.attributes.position.count).keys()]);
   return mergeGeometries([tint(core, '#8f8f86'), fromLists(pos, nor, uv, col, index)]);
 }
+
+/** A swamp cypress: a trunk that spreads out at the water, flat clumps of leaves and moss hanging from them. Eight units tall. */
+export function buildCypress(far) {
+  const V = Vector3, rnd = createRandom(33), sides = far ? 6 : 14, rows = [], parts = [], pos = [], nor = [], uv = [], col = [], index = [];
+  for (const y of far ? [-0.6, 0.4, 1.6, 7.6] : [-0.6, -0.1, 0.25, 0.6, 1, 1.6, 2.6, 4.4, 6.2, 7.8]) {
+    const row = [], r = 0.21 * (1 - Math.max(y, 0) * 0.085) + 0.42 * Math.exp(-Math.max(y, -0.2) * 1.5), folds = 0.2 * Math.exp(-Math.max(y, 0) * 0.8);
+    for (let j = 0; j <= sides; j++) { const a = (j / sides) * Math.PI * 2, q = r * (1 + folds * Math.cos(a * 7)); row.push(new V(Math.cos(a) * q + Math.sin(y * 0.6) * 0.12, y, -Math.sin(a) * q)); }
+    rows.push(row);
+  }
+  parts.push(tint(toRegion(loft(rows), BARK), '#8a7a68'));
+  const clumps = far ? 5 : 10, c = new Color('#8f9c78');
+  for (let i = 0; i < clumps; i++) {
+    const u = i / (clumps - 1), a = i * 2.39996 + rnd() * 0.5, y = 4.1 + u * 3.8, reach = (2.1 - u * 1.75) * (0.8 + rnd() * 0.35), s = (1.45 - u * 0.45) * (far ? 1.35 : 1);
+    const at = new V(Math.cos(a) * reach, y, Math.sin(a) * reach);
+    parts.push(tint(buildBush(true).scale(s, s * 0.5, s).translate(at.x, at.y, at.z), '#a3b06a'));
+    if (!far) { const limb = [new V(0.05, y - 0.55, 0), at], side = new V(-Math.sin(a), 0, Math.cos(a)).multiplyScalar(0.05); parts.push(tint(toRegion(loft(limb.map((p) => [p.clone().sub(side), p.clone().setY(p.y + 0.07), p.clone().add(side), p.clone().setY(p.y - 0.07), p.clone().sub(side)])), BARK), '#7d6e5d')); }
+    // Moss: a frond hung by its stem.
+    for (let k = 0; k < (far ? 1 : 3); k++) {
+      const b = pos.length / 3, turn = rnd() * 6.28, w = 0.2 + rnd() * 0.16, drop = 1 + rnd() * 1.3, x = at.x + (rnd() - 0.5) * s * 1.3, z = at.z + (rnd() - 0.5) * s * 1.3, dx = Math.cos(turn) * w, dz = Math.sin(turn) * w;
+      for (const [q, v] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) {
+        pos.push(x + dx * q, y - 0.1 - v * drop, z + dz * q); nor.push(at.x * 0.3, 0.6, at.z * 0.3); uv.push(...atlasUv(FROND, 0.05 + v * 0.93, 0.5 + q * 0.5));
+        const shade = 0.75 + v * 0.45; col.push(c.r * shade, c.g * shade, c.b * shade);
+      }
+      index.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    }
+  }
+  parts.push(fromLists(pos, nor, uv, col, index));
+  return mergeGeometries(parts);
+}
+
+/** A tuft of reeds. */
+export const buildReeds = (far) => toSolid(buildCrown({
+  top: new Vector3(0, -0.1, 0), fronds: far ? 6 : 13, segments: far ? 1 : 3, length: 1.7, width: far ? 0.05 : 0.03, rise: [1.05, 1.5], bend: 0.55, dead: 2, seed: 17,
+}));
