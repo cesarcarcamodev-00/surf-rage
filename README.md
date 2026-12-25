@@ -133,7 +133,7 @@ Each device simulates its own bike, so steering never waits for the network. The
 
 Open Settings from the menu or the pause screen. Choices are saved in the browser.
 
-- **Language**: English or Spanish, here or with the button on the menu.
+- **Language**: English or Spanish, with the EN | ES switch at the top right of the menu, not in the settings.
 - **Look**: Film sunset (low golden sun, the default), Film day (natural afternoon with haze), Bright or N64 (about 240 lines of big pixels, 15 bit colour, thick haze and plain water; it ignores the quality settings). In the film looks riders and bikes get wet from spray, landings and falls, and dry slowly.
 - **Auto** starts from what the graphics card looks capable of and steps down if frames are slow. It never steps up past High. It remembers where it ended; press Auto again to start over.
 - After a change of graphics the game takes a second or so to find a sharpness that holds the frame rate. The corner of the settings shows "Adjusting…" and then the frame rate and sharpness it ended with.
