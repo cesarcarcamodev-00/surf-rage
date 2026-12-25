@@ -7,7 +7,7 @@ import { buildRock } from './Helpers/RockHelpers.js';
 import { BUMP_GLSL, NOISE_GLSL, patchMaterial, ROCK_GLSL, TERRAIN_GLSL } from './Helpers/ShaderHelpers.js';
 import { createBannerTexture, createLeafTexture } from './Helpers/TextureHelpers.js';
 import { addCity, cityHeight, createCityGround } from './city.js';
-import { addSwamp, createSwampGround, swampHeight } from './swamp.js';
+import { addSwamp, createSwampGround, inLilies, swampHeight } from './swamp.js';
 import { CONES } from './tracks.js';
 import { WAVES_GLSL, waveUniforms } from './waves.js';
 
@@ -188,6 +188,8 @@ export class World {
     this.rnd = createRandom(1234);
     this.obstacles = [];
     this.floaters = [];
+    /** Patches of floating leaves on the course. */
+    this.lilies = [];
     this.plants = [];
     scene.add(terrain.createMesh());
     this.#leaves();
@@ -389,10 +391,11 @@ export class World {
     }
     const back = [[new V(-W / 2, y(1), L / 2), new V(W / 2, y(1), L / 2)], [new V(-W / 2, -0.7, L / 2), new V(W / 2, -0.7, L / 2)]];
     const geometry = mergeGeometries([loft(top), loft(left), loft(right), loft(back)]);
-    const material = patchMaterial(new THREE.MeshPhysicalMaterial({ side: THREE.DoubleSide, roughness: 0.35, clearcoat: 0.8 }), {
+    const material = patchMaterial(new THREE.MeshPhysicalMaterial({ side: THREE.DoubleSide, ...(this.track.swamp ? { roughness: 0.85, envMapIntensity: 0.4 } : { roughness: 0.35, clearcoat: 0.8 }) }), {
       vertexHead: 'varying vec3 vR;\n', vertex: { begin_vertex: 'vR=position;' }, fragmentHead: 'varying vec3 vR;\n',
       fragment: {
-        color_fragment: `float ch=fract((vR.z-abs(vR.x)*.8)*.34); vec3 rc=mix(vec3(1.,.09,.32),vec3(1.,.82,.05),step(.5,ch));
+        color_fragment: this.track.swamp ? `float lg=vR.z*1.1, bow=fract(lg), id=floor(lg); vec3 rc=mix(vec3(.30,.13,.035),vec3(.50,.25,.075),fract(sin(id*12.99)*43758.5))*(.25+.75*sin(bow*3.1416));
+          if(abs(vR.x)>3.7) rc=vec3(1.,.74,.12); diffuseColor.rgb=rc;` : `float ch=fract((vR.z-abs(vR.x)*.8)*.34); vec3 rc=mix(vec3(1.,.09,.32),vec3(1.,.82,.05),step(.5,ch));
           if(abs(vR.x)>3.7) rc=vec3(.95); if(abs(vR.x)>3.98) rc=vec3(0.,.55,.62); diffuseColor.rgb=rc;`,
       },
     });
@@ -406,6 +409,8 @@ export class World {
       return { mesh, x: p.x, z: p.z, tx: t.x, tz: t.z, s, lane, L, W, y: 0, surface: y };
     });
   }
+
+  inLilies(x, z) { return inLilies(this.lilies, x, z); }
 
   setTreeRange(tier) { this.treeRange = TREE_RANGE[tier]; this.smallRange = SMALL_RANGE[tier]; this.plantRange = PLANT_RANGE[tier]; this.buoyMesh.geometry = this.buoyShapes[tier === 'low' || tier === 'lowest' ? 0 : 1]; }
 

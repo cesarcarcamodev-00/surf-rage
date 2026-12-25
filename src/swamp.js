@@ -6,10 +6,19 @@ import { buildCypress, buildReeds } from './Helpers/PlantHelpers.js';
 import { NOISE_GLSL, patchMaterial, TERRAIN_GLSL } from './Helpers/ShaderHelpers.js';
 import { WAVES_GLSL, waveUniforms } from './waves.js';
 
-/** Ground height of the swamp: a deep channel between low mud banks, with shallow pools behind them. `d` is the distance to the racing line. */
+/** Patches of floating leaves are this much longer than wide. */
+const LILY_LENGTH = 1.5;
+
+/** Whether a point lies in a patch of floating leaves. */
+export const inLilies = (lilies, x, z) => lilies.some((l) => {
+  const dx = x - l.x, dz = z - l.z, along = (dx * l.tx + dz * l.tz) / LILY_LENGTH, across = dx * l.tz - dz * l.tx;
+  return along * along + across * across < l.radius * l.radius;
+});
+
+/** Ground height of the swamp: a deep channel between low mud banks, with shallow pools behind them and nothing past the haze. `d` is the distance to the racing line. */
 export function swampHeight(x, z, d) {
   const width = 25 + 11 * valueNoise(x * 0.018 + 3, z * 0.018 + 8);
-  const mud = lerp(-1.7 + 3.9 * fbm(x * 0.022 + 40, z * 0.022 + 11), -10, smoothstep(640, 670, Math.max(Math.abs(x), Math.abs(z))));
+  const mud = lerp(-1.7 + 3.9 * fbm(x * 0.022 + 40, z * 0.022 + 11), -10, smoothstep(175, 200, d));
   return lerp(-6.4, mud, smoothstep(width, width + 9, d));
 }
 
@@ -37,32 +46,18 @@ function banksideSpots({ course, terrain, rnd }, count, near, far, accept) {
   return out;
 }
 
-/** The trees riders weave through, each with a lantern on the side they come from. */
-function addCourseTrees(world) {
-  const { course, scene, track, obstacles, rnd } = world, spots = [], lamps = [];
-  for (const [share, lane, size] of track.trees) {
-    const s = share * course.length, p = course.at(s, lane).setY(-0.4), t = course.tangentAt(s);
-    spots.push(p);
-    obstacles.push({ x: p.x, z: p.z, r: 0.62 * size });
-    lamps.push(p.clone().addScaledVector(t, -0.62 * size).setY(2.7));
-  }
-  world.plant(buildCypress(false), world.leafMaterial, spots, (o, c) => {
-    o.scale.setScalar(track.trees[spots.findIndex((p) => p.equals(o.position))][2]);
-    c.setHSL(0.24 + rnd() * 0.05, 0.3, 0.6);
-  }, { tall: true, keep: 1, far: buildCypress(true) });
-  const lamp = new THREE.InstancedMesh(new THREE.CapsuleGeometry(0.2, 0.22, 3, 8), new THREE.MeshBasicMaterial({ color: new THREE.Color(5, 2.5, 0.7) }), lamps.length), m = new THREE.Matrix4();
-  lamps.forEach((p, i) => lamp.setMatrixAt(i, m.makeTranslation(p.x, p.y, p.z)));
-  scene.add(lamp);
-}
-
 /** Leaves lying on the water, with a flower here and there. They ride the waves. */
-function addLilies({ course, terrain, scene, track, rnd }, extra) {
+function addLilies({ course, terrain, scene, track, rnd, lilies }, extra) {
   const pads = [], m = new THREE.InstancedMesh(
     new THREE.CircleGeometry(1, 11, 0.2, Math.PI * 2 - 0.45).rotateX(-Math.PI / 2),
     floating(new THREE.MeshStandardMaterial({ roughness: 0.55, side: THREE.DoubleSide }), terrain), track.lilies.length * 46 + extra.length);
-  for (const [share, lane, radius] of track.lilies) for (let i = 0; i < 46; i++) {
-    const a = i * 2.39996, r = radius * Math.sqrt((i + 0.5) / 46), s = share * course.length;
-    pads.push([course.at(s + Math.cos(a) * r * 1.5 + rnd() * 0.8, lane + Math.sin(a) * r + rnd() * 0.8), 0.55 + rnd() * 0.55]);
+  for (const [share, lane, radius] of track.lilies) {
+    const s = share * course.length, p = course.at(s, lane), t = course.tangentAt(s);
+    lilies.push({ s, lane, radius, x: p.x, z: p.z, tx: t.x, tz: t.z });
+    for (let i = 0; i < 46; i++) {
+      const a = i * 2.39996, r = radius * Math.sqrt((i + 0.5) / 46), along = Math.cos(a) * r * LILY_LENGTH + rnd() * 0.8, across = Math.sin(a) * r + rnd() * 0.8;
+      pads.push([p.clone().set(p.x + t.x * along + t.z * across, 0, p.z + t.z * along - t.x * across), 0.55 + rnd() * 0.55]);
+    }
   }
   for (const p of extra) pads.push([p, 0.4 + rnd() * 0.7]);
   const o = new THREE.Object3D(), c = new THREE.Color(), blooms = [];
@@ -121,7 +116,6 @@ function addFireflies({ course, scene, rnd }) {
 /** Everything that makes the swamp track a swamp. */
 export function addSwamp(world) {
   const { rnd, leafMaterial } = world;
-  addCourseTrees(world);
   const near = buildCypress(false), far = buildCypress(true), swampy = (y) => y > -2.2 && y < 1.6, grow = (o, c) => {
     o.scale.setScalar(1.7 + rnd() * 1.5); o.position.y -= 0.2; o.rotation.x = (rnd() - 0.5) * 0.1;
     c.setHSL(0.22 + rnd() * 0.1, 0.35, 0.34 + rnd() * 0.24);

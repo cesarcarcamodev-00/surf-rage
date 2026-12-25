@@ -10,6 +10,8 @@ import { COUNTER_COST, DRIFT, driftBurst, driftCharge, gradeKick, KICK_FORCE } f
 const V = THREE.Vector3;
 const MASS = 380, INERTIA = new V(340, 360, 95), GRAVITY = 9.81;
 const THRUST = 5600, DRAG = THRUST / (31 * 31);
+/** Extra drag among floating leaves, as a share of the normal drag. */
+const LILY_DRAG = 2;
 const HULL_POINTS = [];
 for (const [z, w, y] of [[-1.4, 0.44, -0.24], [-0.5, 0.48, -0.3], [0.45, 0.46, -0.3], [1.35, 0.24, -0.08]]) {
   for (const s of [-1, 0, 1]) HULL_POINTS.push(new V(s * w, y + Math.abs(s) * 0.08, z));
@@ -155,6 +157,8 @@ export class Racer {
       torque.addScaledVector(this.X, -thrust * 0.1); // Bow lifts under power.
     }
     if (wet > 0) {
+      // Floating leaves hold the hull back; a boost pushes through most of it.
+      if (this.world.world.inLilies(this.pos.x, this.pos.z)) force.addScaledVector(this.Z, -DRAG * LILY_DRAG * speed * Math.abs(speed) * wet * (this.boosting ? 0.35 : 1));
       force.addScaledVector(this.Z, -(DRAG * speed * Math.abs(speed) + 25 * speed + (manned ? 0 : 260 * speed)) * wet);
       const grip = !manned ? 1.2 : sliding ? 1.9 : 2.9;
       force.addScaledVector(this.X, -MASS * grip * latV * wet);

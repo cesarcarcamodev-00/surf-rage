@@ -67,11 +67,13 @@ export const SWAMP_MOOD = {
   uCloudLit: [0.95, 0.74, 0.46], uCloudShade: [0.36, 0.36, 0.3], uCloudEdge: [1, 0.68, 0.35], uPuffLit: [0.62, 0.52, 0.3], uPuffShade: [0.4, 0.37, 0.22],
   uDeep: [0.012, 0.028, 0.012], uMid: [0.035, 0.066, 0.022], uShallow: [0.1, 0.115, 0.035], uThrough: [0.06, 0.075, 0.012], uAerated: [0.2, 0.22, 0.12], uFoamCol: [0.86, 0.84, 0.7],
   uSprayLow: [0.66, 0.64, 0.5], uSprayHigh: [1, 0.95, 0.8],
+  // Without a mirror, water this brown would pass for a field, and a low sun leaves its plain waves black.
+  retro: { sunDir: [0.5, 0.95, 0.35], sunLight: [0xffd8a0, 2.7], uDeep: [0.012, 0.06, 0.04], uMid: [0.025, 0.105, 0.065], uShallow: [0.12, 0.26, 0.15] },
 };
 
 /** Moves every shared value to another look, with a track's own mood on top. Lights, fog and glow are set by their owners. */
 export function setLook(name, mood) {
-  const look = { ...LOOKS[name][1], ...mood };
+  const look = { ...LOOKS[name][1], ...mood, ...(LOOKS[name][1].uRetro && mood?.retro) };
   SUN_DIR.set(...look.sunDir).normalize();
   HORIZON.setRGB(...look.horizon);
   for (const [key, u] of Object.entries(lookUniforms)) if (Array.isArray(look[key])) u.value.set(...look[key]); else u.value = look[key] ?? 0;
