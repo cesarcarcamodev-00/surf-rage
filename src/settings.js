@@ -115,7 +115,7 @@ export class Settings {
     for (const [name, [label]] of Object.entries(LOOKS)) looks.append(el('button', { type: 'button', textContent: label, name, onclick: () => this.set('look', name) }));
     this.lookButtons = [...looks.children];
     const languages = document.getElementById('languages');
-    for (const [name, label] of Object.entries(LANGUAGES)) languages.append(el('button', { type: 'button', textContent: label, lang: name, name, onclick: () => this.set('language', name) }));
+    for (const [name, label] of Object.entries(LANGUAGES)) languages.append(el('button', { type: 'button', textContent: name.toUpperCase(), ariaLabel: label, lang: name, name, onclick: () => this.set('language', name) }));
     this.languageButtons = [...languages.children];
     for (const [k, { label, values }] of Object.entries({ ...GRAPHICS, ...DISPLAY, ...TOUCH })) {
       const select = el('select', { onchange: () => this.set(k, values[select.selectedIndex][0]) }, ...values.map(([, text]) => el('option', { textContent: text })));

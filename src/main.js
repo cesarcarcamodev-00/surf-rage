@@ -17,7 +17,7 @@ import { setLook, wetTime } from './looks.js';
 import { GRAPHICS, Settings } from './settings.js';
 import { Sky } from './sky.js';
 import { Spray } from './spray.js';
-import { LANGUAGES, setLanguage, t } from './i18n.js';
+import { setLanguage, t } from './i18n.js';
 import { TouchControls } from './touch.js';
 import { Water } from './water.js';
 import { Ocean, waveUniforms } from './waves.js';
@@ -190,7 +190,7 @@ class Game {
     this.detailRange = Math.max(DETAIL_RANGE[v.shadows], DETAIL_RANGE[v.reflections]);
     this.post.composer.passes[1].enabled = v.bloom;
     this.sound.setLevels(v.volume / 100, v.music / 100);
-    if (v.language !== this.language) { this.language = v.language; setLanguage(v.language); this.hud.refresh(); document.getElementById('language').textContent = LANGUAGES[v.language === 'en' ? 'es' : 'en']; }
+    if (v.language !== this.language) { this.language = v.language; setLanguage(v.language); this.hud.refresh(); }
     document.body.classList.toggle('show-fps', v.fps);
     if (this.settings.remeasure) { this.settings.remeasure = false; this.fits = {}; this.sizeKey = null; }
     // Resizing reallocates every buffer, so leave it alone while a slider is dragged.
@@ -305,7 +305,6 @@ class Game {
     $('start').onclick = () => this.startRace();
     $('finaleAgain').onclick = $('again').onclick = () => { if (this.net) this.lobby.again(); else this.startRace(); };
     $('friends').onclick = () => { this.sound.start(); this.touch.start(); this.lobby.open({ bike: this.selected, sex: this.sex }); };
-    $('language').onclick = () => this.settings.set('language', this.language === 'en' ? 'es' : 'en');
     $('showResults').onclick = () => this.hud.screen('results');
     $('finaleMenu').onclick = $('toMenu').onclick = $('quit').onclick = () => this.menu();
     $('openSettings').onclick = $('pauseSettings').onclick = () => this.openSettings(true);
