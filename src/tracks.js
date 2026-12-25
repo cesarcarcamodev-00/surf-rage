@@ -44,7 +44,8 @@ export const TRACKS = [
     points: roundCorners([
       [0, -221, 0], [170, -221, 36], [189, -120, 32], [97, -87, 30], [115, 0, 30], [198, 32, 32], [175, 138, 36], [55, 152, 32], [32, 60, 32], [-64, 46, 32], [-83, 147, 34], [-198, 120, 36], [-161, -14, 40], [-216, -120, 40], [-138, -221, 45],
     ]),
-    ramps: [[0.045, 5], [0.945, -4]],
+    // Both on the long straight: a boosted jump anywhere else ends outside a corner.
+    ramps: [[0.94, -5], [0.968, 6]],
     cells: [[0.137, -9, 3], [0.297, 6, -3], [0.43, -7, 3], [0.55, 6, -3], [0.685, -4, 4], [0.815, 6, -3]],
     islands: [], balloons: [],
     // Floating leaves that slow riders down: share of the lap, lane, radius
