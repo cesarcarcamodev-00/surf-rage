@@ -106,7 +106,7 @@ function trunkSdf(ax, y, z, man) {
     d = smin(sdEllipsoid(ax, y - 1.3, z + 0.004, 0.138, 0.165, 0.099), sdEllipsoid(ax, y - 1.125, z + 0.002, 0.096, 0.13, 0.077), 0.055);
     d = smin(d, sdEllipsoid(ax, y - 0.94, z + 0.006, 0.15, 0.115, 0.098), 0.08);
     d = smin(d, sdEllipsoid(ax - 0.103, y - 0.86, z + 0.006, 0.076, 0.165, 0.085), 0.06);
-    d = smin(d, sdEllipsoid(ax - 0.079, y - 0.89, z + 0.056, 0.086, 0.095, 0.08), 0.035);
+    d = smin(d, sdEllipsoid(ax - 0.077, y - 0.897, z + 0.071, 0.088, 0.096, 0.09), 0.032);
     d = smin(d, sdCapsule(ax, y, z, v3(0, 1.44, -0.014), v3(0.138, 1.412, -0.008), 0.049, 0.043), 0.045);
     d = smin(d, sdEllipsoid(ax - 0.052, y - 1.355, z - 0.05, 0.06, 0.075, 0.042), 0.04);
     d = smin(d, sdEllipsoid(ax - 0.071, y - 1.29, z - 0.08, 0.066, 0.066, 0.062), 0.024);
