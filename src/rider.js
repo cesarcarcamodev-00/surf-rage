@@ -214,6 +214,8 @@ export class Rider {
       ks = kick.side;
       chamber = smoothstep(0, 0.13, kick.t) * (1 - smoothstep(0.42, 0.64, kick.t));
       extend = smoothstep(0.13, 0.235, kick.t) * (1 - smoothstep(0.32, 0.48, kick.t));
+      // Straight after another kick the leg pulls back halfway and snaps out again.
+      if (kick.from) { chamber = Math.max(chamber, kick.from * (1 - smoothstep(0.1, 0.2, kick.t))); extend = Math.max(extend, kick.from * (1 - smoothstep(0, 0.12, kick.t))); }
     }
 
     // The trunk stays closer to upright than the bike does while it flies.

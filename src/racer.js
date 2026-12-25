@@ -19,6 +19,8 @@ for (const [z, w, y] of [[-1.4, 0.44, -0.24], [-0.5, 0.48, -0.3], [0.45, 0.46, -
 const BUOYANCY = (MASS * GRAVITY) / HULL_POINTS.length / 0.24;
 // Seconds into a kick: last moment to pick a target, end of the leg's reach, back on the footrest.
 const KICK_HIT = 0.225, KICK_REACH = 0.4, KICK_END = 0.66;
+/** Seconds into a kick from which the other leg may follow. */
+const KICK_SWAP = 0.5;
 
 const _r = new V(), _p = new V(), _v = new V(), _f = new V(), _t = new V(), _n = new V(), _q = new THREE.Quaternion(), _w = {}, _m = new THREE.Matrix4(), _aim = new V();
 
@@ -196,8 +198,9 @@ export class Racer {
 
   /** Starts a kick; side is +1 for left and -1 for right. */
   tryKick(side) {
-    if (!this.riding || this.kick || this.kickCooldown > 0) return false;
-    this.kick = { t: 0, side, done: false, force: 1 };
+    const last = this.kick;
+    if (!this.riding || this.kickCooldown > 0 || (last && !(last.done && (last.side === side || last.t > KICK_SWAP)))) return false;
+    this.kick = { t: 0, side, done: false, force: 1, from: this.#legOut(side) };
     this.kickCooldown = KICK_WAIT;
     if (this.isPlayer) { this.world.net?.kicked(side); this.#timeKick(side); }
     return true;
@@ -242,8 +245,11 @@ export class Racer {
     this.world.events.push({ type: 'counter', racer: by, target: this, at: this.pos.clone().setY(this.pos.y + 1) });
   }
 
+  /** How far the leg of the last kick is still stretched, so that the next one starts from there. */
+  #legOut(side) { const k = this.kick; return k?.side === side && k.t > KICK_HIT ? 1 - smoothstep(0.32, 0.48, k.t) : 0; }
+
   /** A kick made on another device, joined partway through to make up for the delay. */
-  showKick(side, late) { if (this.riding) this.kick = { t: clamp(late, 0, 0.2), side, done: false }; }
+  showKick(side, late) { if (this.riding) this.kick = { t: clamp(late, 0, 0.2), side, done: false, from: this.#legOut(side) }; }
 
   /** Closest rival a kick could reach on one side (or either side when side is 0). */
   findTarget(racers, side, reach = 2.9) {

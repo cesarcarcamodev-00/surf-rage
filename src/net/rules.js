@@ -13,8 +13,8 @@ export const LAPS = 3;
 export const START_TIME = 40;
 /** Position updates per second from each player. */
 export const SEND_RATE = 30;
-/** Seconds between two kicks by the same rider. */
-export const KICK_WAIT = 0.95;
+/** Seconds from the start of a kick until the player may kick again, and the least time between two landing. */
+export const KICK_WAIT = 0.34, KICK_GAP = 0.2;
 export const ZONE_DAMAGE = { head: 1.45, body: 1.1, limb: 0.75 };
 /** Balance a kick between two players costs, before the zone and the closing speed. */
 export const DUEL_DAMAGE = 36;

@@ -1,7 +1,7 @@
 import { cleanName, isPoint, sampleHistory, unpackState } from '../src/Helpers/NetHelpers.js';
 import { pickTrack } from '../src/tracks.js';
 import { KICK_FORCE } from '../src/skills.js';
-import { BIKES, DELAYS, DUEL_DAMAGE, KICK_RANGE, KICK_WAIT, NAME_LENGTH, PLAYERS, READY_WAIT, START_TIME, STATES, ZONE_DAMAGE } from '../src/net/rules.js';
+import { BIKES, DELAYS, DUEL_DAMAGE, KICK_GAP, KICK_RANGE, NAME_LENGTH, PLAYERS, READY_WAIT, START_TIME, STATES, ZONE_DAMAGE } from '../src/net/rules.js';
 
 const LEAD_IN = 5200, HISTORY = 1.2, WAIT_FOR_PROOF = 220;
 // Seconds after which a rider no longer holds up the next race: without any sign of life, or after someone else finished.
@@ -38,7 +38,7 @@ export class Race {
       // Voices go straight between two devices; this only introduces them.
       case 'signal': { const to = this.players.get(m.to); if (player.voice && to?.voice && to !== player && m.data && typeof m.data === 'object') to.connection.send({ type: 'signal', from: player.id, data: m.data }); break; }
       case 's': this.#state(player, m.v); break;
-      case 'kick': if (Math.abs(m.side) === 1 && Number.isFinite(m.t)) { if (Math.abs(m.t - this.worldTime) < 1) player.kick = { t: m.t, side: m.side }; this.#others(player, { type: 'kick', id: player.id, side: m.side, t: m.t }); } break;
+      case 'kick': if (Math.abs(m.side) === 1 && Number.isFinite(m.t)) { if (Math.abs(m.t - this.worldTime) < 1) player.kick = { t: m.t, side: m.side, before: player.kick?.t ?? -9 }; this.#others(player, { type: 'kick', id: player.id, side: m.side, t: m.t }); } break;
       case 'miss': if (Math.abs(m.side) === 1) this.#others(player, { type: 'miss', id: player.id, side: m.side }); break;
       case 'claim': this.#claim(player, m); break;
       case 'fall': if (isPoint(m.push, 3)) this.#others(player, { type: 'fall', id: player.id, push: m.push, by: Number(m.by) || 0 }); break;
@@ -140,11 +140,12 @@ export class Race {
   #refuse(player, target, { t }) {
     const a = sampleHistory(player.history, t), b = sampleHistory(target.history, t);
     if (!a || !b) return 'unknown';
-    if (t - player.lastKick < KICK_WAIT * 0.9) return 'too soon';
+    if (t - player.lastKick < KICK_GAP) return 'too soon';
     if (STATES[a.state] !== 'ride' || STATES[b.state] !== 'ride' || b.safe) return 'not riding';
     if (Math.hypot(a.x - b.x, a.z - b.z) > KICK_RANGE || Math.abs(a.y - b.y) > 2) return 'out of reach';
     // The other rider kicked back between the start of this kick and its landing, towards the right side.
-    const mine = player.kick, answer = target.kick, side = (a.x - b.x) * (1 - 2 * (b.qy * b.qy + b.qz * b.qz)) + (a.z - b.z) * 2 * (b.qx * b.qz - b.qw * b.qy);
-    return mine && answer && answer.t > mine.t && answer.t <= t && side * answer.side > 0 ? 'countered' : '';
+    // Quick kicks: by the time this one is judged, the next may have started.
+    const mine = player.kick && (player.kick.t > t ? player.kick.before : player.kick.t), answer = target.kick, side = (a.x - b.x) * (1 - 2 * (b.qy * b.qy + b.qz * b.qz)) + (a.z - b.z) * 2 * (b.qx * b.qz - b.qw * b.qy);
+    return mine && answer && answer.t > mine && answer.t <= t && side * answer.side > 0 ? 'countered' : '';
   }
 }

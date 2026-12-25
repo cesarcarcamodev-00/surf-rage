@@ -441,6 +441,7 @@ class Game {
       if (this.controls.hit('KeyQ', 'KeyJ')) this.#playerKick(1);
       if (this.controls.hit('KeyE', 'KeyL')) this.#playerKick(-1);
       if (this.controls.hit('Space', 'KeyK')) { const t = p.attacker() || p.findTarget(this.racers, 0, 3.6); this.#playerKick(t ? p.sideOf(t) : 1); }
+      else if (this.nextKick && this.time < this.nextKick.until) { if (p.tryKick(this.nextKick.side)) { this.nextKick = null; this.sound.whoosh(); } }
       if (this.controls.hit('KeyR') && p.riding) p.recover();
     }
     this.controls.pressed.clear();
@@ -475,7 +476,8 @@ class Game {
     this.hud.follow(this);
   }
 
-  #playerKick(side) { if (this.player.tryKick(side)) this.sound.whoosh(); }
+  /** A press just before the leg is ready again is kept for a moment, so quick tapping never loses a kick. */
+  #playerKick(side) { if (this.player.tryKick(side)) { this.nextKick = null; this.sound.whoosh(); } else this.nextKick = { side, until: this.time + 0.2 }; }
 
   #flow(dt) {
     if (this.state === 'countdown') {
