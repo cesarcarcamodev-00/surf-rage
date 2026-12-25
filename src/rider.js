@@ -54,7 +54,7 @@ export class Rider {
       body: paint({ roughness: 0.5, clearcoat: 0.22, clearcoatRoughness: 0.38 }, /* glsl */`
         vec3 p=vP; float ax=abs(p.x); vec3 c=uSkin; vec3 warm=c*vec3(1.16,.76,.68);
         float n=vnoise(p.xy*19.+p.z*17.)*.6+vnoise(p.zy*47.)*.4; c*=.95+.09*n;
-        float flush=exp(-pow(length(vec3(ax-.046,p.y+DROP-1.664,p.z-.072))/.026,2.))*(.35+.05*uWoman)+exp(-pow((p.y-.5)/.05,2.))*step(0.,p.z)*.35+exp(-pow(length(vec3(ax,p.y+DROP-1.664,p.z-.108))/.012,2.))*.3+smoothstep(.0125,.004,length(vec2((p.y+DROP-1.676)*.5,p.z+.004)))*step(.079,ax)*step(1.6,p.y)*.8+smoothstep(.67,.72,ax)*.45+smoothstep(.05,.01,p.y)*.45;
+        float flush=exp(-pow(length(vec3(ax-.046,p.y+DROP-1.664,p.z-.072))/.026,2.))*(.35+.05*uWoman)+exp(-pow((p.y-.5+.035*uWoman)/.05,2.))*step(0.,p.z)*.35+exp(-pow(length(vec3(ax,p.y+DROP-1.664,p.z-.108))/.012,2.))*.3+smoothstep(.0125,.004,length(vec2((p.y+DROP-1.676)*.5,p.z+.004)))*step(.079,ax)*step(1.6,p.y)*.8+smoothstep(.67,.72,ax)*.45+smoothstep(.05,.01,p.y+.07*uWoman)*.45;
         c=mix(c,warm,clamp(flush,0.,1.));
         float scalp=0.,lip=0.,suit=0.,edge=1.,wet=0.;
         if(p.y>1.54){ p.y+=DROP;
@@ -98,7 +98,7 @@ export class Rider {
       hair: paint({ roughness: 0.5, sheen: 0.5, sheenRoughness: 0.4, sheenColor: new THREE.Color(0.5, 0.4, 0.32) }, /* glsl */`
         float down=smoothstep(1.7,1.6,vP.y)*uWoman; vec2 along=mix(vec2(vP.x*430.+vP.z*70.,vP.y*14.+vP.z*22.),vec2(vP.x*430.+vP.z*360.,vP.y*13.),down);
         float s=vnoise(along)*.6+vnoise(along*vec2(.31,.7)+9.)*.4; vec3 c=uHair*(.45+1.05*s); c=mix(c,uHair*1.9+.03,smoothstep(.62,.9,vnoise(along*vec2(.17,.4)+31.))*.4);
-        float tie=smoothstep(.013,.011,length(vP+vec3(0.,DROP,0.)-vec3(0.,1.752,-.108))-.015); c=mix(c,uB,tie*uWoman);
+        float tie=smoothstep(.013,.011,length(vP+vec3(0.,DROP,0.)-vec3(0.,1.796,-.106))-.015); c=mix(c,uB,tie*uWoman);
         diffuseColor.rgb=c*(1.-.4*uDamp*uWetness);`, { normal_fragment_maps: 'normal=bumpNormal(normal,vViewPosition,s*.0016);', roughnessmap_fragment: 'roughnessFactor=(.36+.34*s)*(1.-.42*uDamp*uWetness);' }),
       glasses: paint({ roughness: 0.06, metalness: 0.9, clearcoat: 1, side: THREE.DoubleSide }, /* glsl */`
         float ly=vP.y+DROP-1.6915, lens=smoothstep(0.,.0008,lensEdge(vP+vec3(0.,DROP,0.)))*step(.03,vP.z); diffuseColor.rgb=mix(vec3(.015),mix(vec3(.05,.035,.03),vec3(.42,.24,.13),smoothstep(.014,-.02,ly)),lens);`),
