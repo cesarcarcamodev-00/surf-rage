@@ -47,7 +47,7 @@ After a fall outside the cones, or one that leaves the bike facing the wrong way
 
 | Move | Boost |
 | --- | --- |
-| Kick / perfect kick / counter / knock-off | 12 / 20 / 24 / 32 |
+| Kick / perfect kick / counter / knock-off | 5 / 8 / 10 / 32 |
 | Payback: knock off the last rival who hit you | 22 extra |
 | Dodge a rival's kick | 15 |
 | Pass a rival closely without touching | 9 |

@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
 /** Boost paid for each move, before the combo multiplier. */
 const MOVES = {
-  kick: [12, 'Kick'], perfect: [20, 'Perfect kick'], counter: [24, 'Counter'], ko: [32, 'Knock-off'], payback: [22, 'Payback'], dodge: [15, 'Dodge'], pass: [9, 'Close pass'], buoy: [7, 'Buoy shave'],
+  kick: [5, 'Kick'], perfect: [8, 'Perfect kick'], counter: [10, 'Counter'], ko: [32, 'Knock-off'], payback: [22, 'Payback'], dodge: [15, 'Dodge'], pass: [9, 'Close pass'], buoy: [7, 'Buoy shave'],
   cell: [16, 'Boost cell'], skyCell: [26, 'Sky cell'], air: [0, 'Big air'], draft: [5, 'Slipstream'], drift: [7, 'Drift'], perfectDrift: [14, 'Perfect drift'],
 };
 const COMBO_TIME = 5, CELL_RESPAWN = 12;
