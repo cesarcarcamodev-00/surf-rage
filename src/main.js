@@ -641,6 +641,7 @@ class Game {
   }
 
   render(dt) {
+    this.lobby?.placeVoices(dt);
     wetTime.value = this.viewTime % 1000;
     this.sky.update(this.viewTime, this.focus, this.camera);
     this.renderer.shadowMap.needsUpdate = this.settings.graphics.shadows !== 'off' || !this.sky.sun.shadow.map;

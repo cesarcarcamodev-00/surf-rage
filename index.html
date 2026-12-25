@@ -33,6 +33,7 @@
   </div>
 </div>
 <div id="ping"></div>
+<button type="button" id="mic" class="mic" data-state="off"></button>
 <div id="touch">
   <button type="button" id="touchPause" aria-label="Pause"><i></i><i></i></button>
   <div id="touchSteer" role="group" aria-label="Steering"><span class="l"><svg viewBox="0 0 24 24"><path d="M17 3 5 12l12 9z"/></svg></span><span class="r"><svg viewBox="0 0 24 24"><path d="m7 3 12 9-12 9z"/></svg></span></div>
@@ -82,6 +83,7 @@
   <p id="lobbyText" aria-live="polite"></p>
   <label id="lobbyName" hidden><span>Your nickname</span><input id="nickname" type="text" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done"></label>
   <ul id="lobbyRiders"></ul>
+  <div id="lobbyTalk" hidden><button type="button" id="lobbyVoice">Turn voice on</button><p id="lobbyVoiceHint" class="hint"></p></div>
   <p id="lobbyInvite"></p>
   <ul id="lobbyLinks"></ul>
   <div class="actions"><button type="button" id="lobbyReady" class="go" hidden>Ready</button><button type="button" id="lobbyLeave" class="plain">Back to menu</button></div>

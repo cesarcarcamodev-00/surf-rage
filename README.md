@@ -123,6 +123,14 @@ The game also runs as a Render web service: https://surf-rage.onrender.com. Ever
 - Pushing to `main` updates it, and ends any race in progress.
 - On the free plan it sleeps after 15 minutes without players. The next visit takes about a minute.
 
+### Voice chat
+
+**Turn voice on** in the lobby, or the microphone button in the race, lets friends talk. It starts switched off, and only riders who turned it on are connected. In the lobby and after the finish everyone sounds the same; in the race voices are clear up to 25 m, fade out until 120 m, and come from the side the rider is on (`src/Helpers/VoiceHelpers.js`). The button in the race mutes only you.
+
+- Browsers only allow the microphone on https: Render and the online link work, plain Wi-Fi does not.
+- Sound goes straight between the devices (WebRTC), not through the server, so they learn each other's internet address. A public Google server (STUN) helps them find each other and sees the address too, but no sound.
+- Some networks, mobile data most of all, do not allow a direct connection. The lobby says so. It would take a relay (TURN) server to solve.
+
 ### Good to know
 
 The lobby can add delay (50, 100, 150 ms, or Rough with sudden stalls) to feel what an internet race would be like. The race shows the measured ping. Over Wi-Fi the page is not https, so phones steer with the buttons instead of tilting.
@@ -164,7 +172,7 @@ What is done, what is untested and what comes next is in `PROGRESS.md`.
 - `src/touch.js`: phone controls
 - `src/songs.js`: picks a song of the `music` folder for each race and loops it; `server/songs.js` makes the list
 - `src/es.js`: Spanish texts; `src/i18n.js` applies them. Text missing there stays in English
-- `src/net/`: racing friends: lobby, server link, prediction of the other bikes, shared rules
+- `src/net/`: racing friends: lobby, server link, voices, prediction of the other bikes, shared rules
 - `server/`: race server: serves the game, runs the shared clock, judges kicks
 - `src/ai.js`: rivals; difficulty values are in `src/main.js`
 - `src/settings.js`: graphics options and presets

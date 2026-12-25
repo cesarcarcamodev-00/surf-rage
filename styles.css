@@ -298,6 +298,16 @@ body[data-screen=finished] #finale{display:flex}
 #lobbyRiders i{width:13px;height:13px;border-radius:50%;border:2px solid #fff}
 [hidden]{display:none!important}
 #lobbyDelay{margin-top:18px}
+/* Voice: a button in the lobby, a mark at each name, a small button in the race */
+#lobbyTalk{margin-bottom:16px}#lobbyVoice{padding:10px 16px;border-radius:8px;background:rgba(255,255,255,.14);font-weight:600}
+.mic svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}.mic rect{fill:currentColor}
+.mic .slash{display:none}.mic:is([data-state=off],[data-state=muted],[data-state=failed]) .slash{display:block}
+.mic[data-state=on]{color:var(--aqua)}.mic[data-state=failed]{color:var(--pink)}.mic[data-state=connecting]{opacity:.5}
+#lobbyRiders .mic{display:inline-block;width:17px;height:17px;margin-left:8px;vertical-align:-3px}
+#mic{display:none;position:fixed;left:28px;bottom:42px;width:42px;height:42px;padding:10px;border-radius:50%;background:rgba(4,30,46,.45)}
+.can-talk[data-screen=race] #mic{display:block}
+.touch #mic{left:auto;bottom:auto;top:66px;right:max(16px,env(safe-area-inset-right));width:46px;height:46px;padding:11px}
+@media (orientation:portrait){.touch #mic{top:max(10px,env(safe-area-inset-top));right:calc(max(16px,env(safe-area-inset-right)) + 56px)}}
 @media (orientation:portrait){.touch:lang(es) .row{grid-template-columns:1fr;gap:1px}}
 :lang(es) #touchKick{padding:0}
 @media (orientation:portrait){body.touch[data-screen]:lang(es) #touchKick{font-size:16px!important}}

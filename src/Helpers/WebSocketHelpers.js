@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 
-const MAX_MESSAGE = 4096;
+/** Bytes. The introduction of two voices is by far the longest message. */
+const MAX_MESSAGE = 16384;
 
 /** Answer to a browser's request to open a WebSocket (RFC 6455). */
 export const acceptKey = (key) => createHash('sha1').update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`).digest('base64');

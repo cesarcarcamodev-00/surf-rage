@@ -14,7 +14,7 @@ export class Race {
   get worldTime() { return START_TIME + (performance.now() - this.startAt) / 1000; }
 
   join(connection) {
-    const player = { id: this.nextId++, connection, look: null, ready: false, racing: false, seen: 0, history: [], hits: [], hitId: 0, lastKick: -9, kick: null, counter: -9, finished: 0 };
+    const player = { id: this.nextId++, connection, look: null, ready: false, racing: false, voice: false, seen: 0, history: [], hits: [], hitId: 0, lastKick: -9, kick: null, counter: -9, finished: 0 };
     connection.delay = DELAYS[this.delay];
     return player;
   }
@@ -29,11 +29,14 @@ export class Race {
   receive(player, m) {
     if (m.type === 'ping') { player.connection.send({ type: 'pong', c: m.c, s: performance.now() }); return; }
     if (m.type === 'join') { this.#enter(player, m); return; }
-    if (!this.players.has(player.id) || (!player.racing && !['delay', 'ready', 'name'].includes(m.type))) return;
+    if (!this.players.has(player.id) || (!player.racing && !['delay', 'ready', 'name', 'voice', 'signal'].includes(m.type))) return;
     switch (m.type) {
       case 'delay': if (Object.hasOwn(DELAYS, m.value)) { this.delay = m.value; for (const p of this.players.values()) p.connection.delay = DELAYS[m.value]; this.#lobby(); } break;
       case 'ready': if (!this.#riding(player)) { player.ready = m.value !== false; this.#plan(); } break;
       case 'name': player.look.name = cleanName(m.value, NAME_LENGTH); this.#lobby(); break;
+      case 'voice': player.voice = m.value === true; this.#lobby(); break;
+      // Voices go straight between two devices; this only introduces them.
+      case 'signal': { const to = this.players.get(m.to); if (player.voice && to?.voice && to !== player && m.data && typeof m.data === 'object') to.connection.send({ type: 'signal', from: player.id, data: m.data }); break; }
       case 's': this.#state(player, m.v); break;
       case 'kick': if (Math.abs(m.side) === 1 && Number.isFinite(m.t)) { if (Math.abs(m.t - this.worldTime) < 1) player.kick = { t: m.t, side: m.side }; this.#others(player, { type: 'kick', id: player.id, side: m.side, t: m.t }); } break;
       case 'miss': if (Math.abs(m.side) === 1) this.#others(player, { type: 'miss', id: player.id, side: m.side }); break;
@@ -62,7 +65,7 @@ export class Race {
   #others(player, message) { for (const p of this.players.values()) if (p !== player && p.racing) p.connection.send(message); }
 
   #lobby() {
-    const players = [...this.players.values()].map((p) => ({ id: p.id, bike: p.look.bike, name: p.look.name, ready: p.ready, racing: this.#riding(p) }));
+    const players = [...this.players.values()].map((p) => ({ id: p.id, bike: p.look.bike, name: p.look.name, ready: p.ready, racing: this.#riding(p), voice: p.voice }));
     const wait = this.deadline ? Math.max(this.deadline - performance.now(), 1) : 0;
     for (const p of this.players.values()) p.connection.send({ type: 'lobby', players, you: p.id, wait, delay: this.delay });
   }

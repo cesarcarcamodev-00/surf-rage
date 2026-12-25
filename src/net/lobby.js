@@ -2,8 +2,10 @@ import { loadJson, saveJson } from '../Helpers/StorageHelpers.js';
 import { t } from '../i18n.js';
 import { NetLink } from './link.js';
 import { NAME_LENGTH, PLAYERS } from './rules.js';
+import { Voice } from './voice.js';
 
 const NAME_KEY = 'surf-rage-name';
+const MIC = '<svg viewBox="0 0 24 24"><rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/><path class="slash" d="M4 3l16 18"/></svg>';
 
 const $ = (id) => document.getElementById(id);
 
@@ -19,6 +21,11 @@ export class Lobby {
     input.oninput = () => { saveJson(NAME_KEY, { name: input.value }); this.link?.send({ type: 'name', value: input.value }); };
     // Enter also puts a phone's keyboard away.
     input.onkeydown = (e) => { if (e.key === 'Enter') input.blur(); };
+    this.voice = new Voice(game.sound, (m) => this.link?.send(m), () => this.#showVoice());
+    $('lobbyVoice').onclick = () => { if (this.voice.on) this.voice.stop(); else this.#talk(); };
+    // Space kicks, so the button must not keep the keyboard.
+    $('mic').onclick = () => { $('mic').blur(); if (this.voice.on) this.voice.mute(!this.voice.muted); else this.#talk(); };
+    $('mic').innerHTML = MIC;
     for (const b of $('delays').children) b.onclick = () => this.link?.send({ type: 'delay', value: b.dataset.delay });
     setInterval(() => {
       if (!this.link) return;
@@ -44,9 +51,10 @@ export class Lobby {
       start: (riders, you, track) => { if (this.link === link) this.game.startOnline(riders, you, track); },
       left: (racer) => this.game.hud.say(t('{0} left. The computer takes over', racer.name), 'info'),
       refused: (reason) => { if (reason !== 'countered') this.game.hud.say(t('Dodged'), 'bad'); },
+      signal: (from, data) => { if (this.link === link) this.voice.signal(from, data); },
       lost: (joined) => { if (this.link === link) this.#lost(joined); },
     }));
-    document.body.classList.add('online');
+    document.body.classList.add('online'); document.body.classList.toggle('can-talk', Voice.possible);
     this.#addresses();
   }
 
@@ -55,13 +63,41 @@ export class Lobby {
 
   leave() { const { link } = this; this.#drop(); link?.leave(); }
 
-  #drop() { this.link?.endRace(); this.link = this.last = null; this.startsAt = 0; document.body.classList.remove('online'); }
+  async #talk() {
+    if (!(await this.voice.start()) && this.link) { this.noMic = true; this.#showVoice(); if (!this.#open()) this.game.hud.say(t('No microphone. Allow it in the browser'), 'bad'); }
+  }
+
+  /** The button, the hint under it, the mark at each name and the button in the race. */
+  #showVoice() {
+    const { voice } = this, others = (this.last?.players || []).filter((p) => p.voice && p.id !== this.last.you), name = (p) => p.name || this.presets[p.bike].name;
+    if (voice.on) this.noMic = false;
+    $('lobbyVoice').textContent = t(voice.asking ? 'Allow the microphone…' : voice.on ? 'Turn voice off' : 'Turn voice on');
+    const failed = voice.on ? others.filter((p) => voice.state(p.id) === 'failed') : [];
+    $('lobbyVoiceHint').textContent = failed.length ? t('No voice connection with {0}. Another network may help.', failed.map(name).join(', '))
+      : t(this.noMic ? 'No microphone. Allow it in the browser' : voice.on ? 'Everyone here with voice on hears you. In the race, only those close by. Headphones prevent echo.' : 'Talk to your friends, louder the closer you ride. Your microphone is off.');
+    for (const li of $('lobbyRiders').children) {
+      const mark = li.querySelector('.mic'), id = Number(li.dataset.id), p = this.last?.players.find((q) => q.id === id);
+      mark.hidden = !p?.voice; mark.dataset.state = id === this.last?.you ? (voice.muted ? 'muted' : 'on') : voice.on ? voice.state(id) : 'on';
+    }
+    $('mic').dataset.state = !voice.on ? 'off' : voice.muted ? 'muted' : 'on';
+    $('mic').ariaLabel = t(!voice.on ? 'Turn voice on' : voice.muted ? 'Unmute' : 'Mute');
+  }
+
+  /** Every frame: voices come from where the riders are, except before and after the race. */
+  placeVoices(dt) {
+    const { game, link } = this;
+    if (!link || !this.voice.on) return;
+    const riding = link.racing && game.state === 'race';
+    this.voice.place(dt, game.player.pos, game.camera, (id) => (riding && link.puppets.get(id)?.racer.pos) || null);
+  }
+
+  #drop() { this.voice.stop(); this.noMic = false; this.link?.endRace(); this.link = this.last = null; this.startsAt = 0; document.body.classList.remove('online', 'can-talk'); }
 
   /** The screen with only a message: nobody to list yet, or any more. */
   #message(text) {
     $('lobbyText').textContent = t(text);
     $('lobbyLinks').replaceChildren(); $('lobbyRiders').replaceChildren();
-    $('lobbyName').hidden = $('lobbyDelay').hidden = $('lobbyReady').hidden = true; $('lobbyInvite').textContent = '';
+    $('lobbyName').hidden = $('lobbyTalk').hidden = $('lobbyDelay').hidden = $('lobbyReady').hidden = true; $('lobbyInvite').textContent = '';
     this.game.hud.screen('lobby');
   }
 
@@ -78,17 +114,19 @@ export class Lobby {
     if (m.full) { this.#drop(); this.#message('Four riders are already here. Try again later.'); return; }
     this.last = m; this.startsAt = m.wait ? performance.now() + m.wait : 0;
     for (const b of $('delays').children) b.ariaPressed = String(b.dataset.delay === m.delay);
-    $('lobbyName').hidden = $('lobbyDelay').hidden = $('lobbyReady').hidden = false;
+    $('lobbyName').hidden = $('lobbyDelay').hidden = $('lobbyReady').hidden = false; $('lobbyTalk').hidden = !Voice.possible;
+    this.voice.sync(m.players, m.you);
     const ready = !!this.#me()?.ready;
     $('lobbyReady').textContent = t(ready ? 'Cancel' : 'Ready'); $('lobbyReady').className = ready ? 'plain' : 'go';
     $('lobbyRiders').replaceChildren(...m.players.map((p) => {
-      const li = document.createElement('li'), dot = document.createElement('i'), name = document.createElement('b'), state = document.createElement('span'), { a, name: bike } = this.presets[p.bike], shown = p.name || bike;
+      const li = document.createElement('li'), dot = document.createElement('i'), name = document.createElement('b'), state = document.createElement('span'), mic = document.createElement('em'), { a, name: bike } = this.presets[p.bike], shown = p.name || bike;
       dot.style.background = a; name.textContent = p.id === m.you ? `${shown} (${t('You')})` : shown;
       state.textContent = t(p.racing ? 'Racing' : p.ready ? 'Ready' : 'Not ready');
+      mic.className = 'mic'; mic.innerHTML = MIC; name.append(mic); li.dataset.id = p.id;
       li.className = p.ready ? 'ready' : ''; li.append(dot, name, state);
       return li;
     }));
-    this.#text(); this.#invite();
+    this.#text(); this.#invite(); this.#showVoice();
   }
 
   #text() {

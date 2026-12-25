@@ -8,7 +8,7 @@ const _inv = new Vector3();
 
 /** Connection to the race server: shared clock, own updates out, the other riders in. */
 export class NetLink {
-  /** on: { lobby, start, left, lost, refused } */
+  /** on: { lobby, start, left, lost, refused, signal } */
   constructor(game, look, on) {
     Object.assign(this, { game, look, on });
     this.puppets = new Map(); this.offset = null; this.ping = 0; this.sendClock = 0; this.hitId = 0; this.racing = false;
@@ -44,6 +44,7 @@ export class NetLink {
       case 'lobby': this.on.lobby(m); break;
       case 'full': this.on.lobby({ full: true }); this.leave(); break;
       case 'start': this.startAt = m.at; this.you = m.you; this.hitId = 0; this.racing = true; this.on.start(m.riders, m.you, m.track); break;
+      case 'signal': this.on.signal(m.from, m.data); break;
       case 'over': this.endRace(); break;
       case 's': { const s = puppet && unpackState(m.v); if (s) puppet.receive(s, game.time); break; }
       case 'kick': if (puppet) puppet.racer.showKick(m.side, game.time - m.t); break;
